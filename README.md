@@ -1,65 +1,92 @@
-# ✦ Brikday — Neo-Brutalist Productivity & Habit Tracker
+# ✦ Brikday — Habits, Savings and Side Projects
 
-**A high-performance, local-first personal productivity app with a neo-brutalist design language. Features habit tracking, financial goal management (Vault), side-project planning (Blueprint), and advanced analytics.**
+**Build your life, brick by brick. Brikday keeps your daily habits, the things you are saving for and your side projects in one neo-brutalist app for iPhone and Android. Everything stays on the phone: no account, no server, no loading spinners.**
 
-[![React Native](https://img.shields.io/badge/React_Native-0.88-blue?style=for-the-badge&logo=react)](https://reactnative.dev/)
 [![Expo](https://img.shields.io/badge/Expo-SDK_58-black?style=for-the-badge&logo=expo)](https://expo.dev)
+[![React Native](https://img.shields.io/badge/React_Native-0.88-blue?style=for-the-badge&logo=react)](https://reactnative.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![MMKV](https://img.shields.io/badge/Database-MMKV_v4-007acc?style=for-the-badge&logo=sqlite&logoColor=white)](https://github.com/mrousavy/react-native-mmkv)
+[![Legend State](https://img.shields.io/badge/State-Legend_State_v3-FBBF24?style=for-the-badge)](https://legendapp.com/open-source/state/)
+[![Reanimated](https://img.shields.io/badge/Reanimated-4.7-7c3aed?style=for-the-badge)](https://docs.swmansion.com/react-native-reanimated/)
+[![MMKV](https://img.shields.io/badge/Storage-MMKV_v4-4ADE80?style=for-the-badge)](https://github.com/mrousavy/react-native-mmkv)
 
 ---
 
-[![Home Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@11b1423c5d9da4ebbcc07cd6971d1f7f59c4909b/brikday/habits.png)](#)
+![Brikday's screens standing behind a brick wall](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-cover.png)
 
-*Engine Tab — daily habit tracking featuring neo-brutalist cards, hard offset shadows, and haptic feedback.*
+*Every finished habit lays a brick. The person and the numbers in these screenshots are made up.*
 
 ---
 
 ## 📋 Table of Contents
 
 - [Screenshots](#-screenshots)
-- [Tech Stack](#-tech-stack)
-- [Architecture Overview](#-architecture-overview)
-- [State & Persistence Workflows](#-state--persistence-workflows)
-- [Project Structure](#-project-structure)
-- [Pages & Screens](#-pages--screens)
 - [Key Features](#-key-features)
+- [How Streaks Work](#-how-streaks-work)
+- [Tech Stack](#️-tech-stack)
+- [Architecture Overview](#️-architecture-overview)
+- [Project Structure](#-project-structure)
+- [Screens](#-screens)
 - [Getting Started](#-getting-started)
 - [Design System](#-design-system)
+- [Data and Privacy](#-data-and-privacy)
 
 ---
 
 ## 📸 Screenshots
 
-### 🚀 Onboarding
-[![Onboarding Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@11b1423c5d9da4ebbcc07cd6971d1f7f59c4909b/brikday/onboarding.png)](#)
+### ✅ Habits
 
-*Smooth swipeable onboarding experience powered by PagerView and Reanimated.*
+| Today | Welcome | Pick your habits |
+| :---: | :---: | :---: |
+| <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-habits.png" alt="Today's habits by category under a wall of bricks" width="260"> | <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-onboarding.png" alt="The first onboarding page" width="260"> | <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-onboarding-habits.png" alt="Starter habits to choose from" width="260"> |
+| *Tap a habit and a brick drops onto the wall. Any habit can carry a note for the day.* | *Five short pages set up your name, habits, theme and reminder.* | *Start from a list of ready-made habits, or write your own.* |
 
-### ⚙️ Engine (Habits)
-[![Engine Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@11b1423c5d9da4ebbcc07cd6971d1f7f59c4909b/brikday/habits.png)](#)
+### 💵 Savings
 
-*Engine tab — track your daily routines and habits with satisfying interactions and micro-animations.*
-
-### 🏦 Vault (Financial Goals)
-[![Vault Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@11b1423c5d9da4ebbcc07cd6971d1f7f59c4909b/brikday/vault.png)](#)
-
-*Vault tab — visually manage savings goals and track your progress with brutalist gauge elements.*
-
-### 🏗️ Blueprint (Side Projects)
-[![Blueprint Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@11b1423c5d9da4ebbcc07cd6971d1f7f59c4909b/brikday/projects.png)](#)
-
-*Blueprint tab — organize side-projects, log ideas, and stay on top of actionable tasks.*
+| Goals | History | Simulate |
+| :---: | :---: | :---: |
+| <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-savings.png" alt="Four savings goals with progress bars" width="260"> | <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-goal.png" alt="Every amount saved towards a goal" width="260"> | <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-simulate.png" alt="The projected date for reaching a goal" width="260"> |
+| *Save first, buy later.* | *Each amount remembers where it came from.* | *Move the sliders to see the date you get there.* |
 
 ### 📊 Analytics
-[![Analytics Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@11b1423c5d9da4ebbcc07cd6971d1f7f59c4909b/brikday/analytics.png)](#)
 
-*Analytics screen — dive into your streaks, completion heatmaps, and long-term consistency stats.*
+| Week | Month | Year |
+| :---: | :---: | :---: |
+| <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-week.png" alt="Completion rates for each day of the week" width="260"> | <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-month.png" alt="A month calendar coloured by completion" width="260"> | <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-year.png" alt="A heatmap of the year with insights below it" width="260"> |
+| *Share the week as a picture.* | *A calendar, then a breakdown for each habit.* | *The year as a heatmap, with insights from the last 30 days.* |
 
-### 🛠️ Settings
-[![Settings Page](https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@11b1423c5d9da4ebbcc07cd6971d1f7f59c4909b/brikday/setting.png)](#)
+### 🧱 Projects, settings and dark mode
 
-*Settings page — manage themes, data migrations, and app preferences.*
+| Projects | Settings | Dark mode |
+| :---: | :---: | :---: |
+| <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-projects.png" alt="An ignored project above the active ones" width="260"> | <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-settings.png" alt="Profile, appearance and currency settings" width="260"> | <img src="https://cdn.jsdelivr.net/gh/Priyanshu0007/CDN@8dc4cd6808a5db5b0f890c70c31339bd6c0d8ac0/brikday/brikday-dark.png" alt="The habits screen in dark mode" width="260"> |
+| *Projects you ignore move to the top, in red.* | *Theme, currency, reminders and your data.* | *Charcoal surfaces, the same hard shadows.* |
+
+---
+
+## 🚀 Key Features
+
+- **A wall for every day**: each finished habit lays a brick, from the bottom up. Finish them all for confetti.
+- **Flexible schedules**: every day, every other day, or only the weekdays you choose, grouped by category.
+- **Savings goals**: log each amount with its source and a comment, in dollars, rupees, pounds, euros or yen.
+- **Savings simulator**: pick a weekly amount and an interest rate to see when you reach the target.
+- **Side projects**: split a project into milestones, and mark the ones you are ignoring so they nag you.
+- **Analytics**: week, month and year views. Tap any day to see what you did.
+- **Insights**: your strongest day, a habit that is slipping, when you get things done, and your longest running habit.
+- **Reminders**: a morning reminder and an evening recap at the times you pick, and a warning at 21:30 when your streak is at risk.
+- **Haptics everywhere**: bricks land with a thud, and buttons press into their own shadow.
+- **Light and dark**: follows the phone, or your choice in Settings.
+
+---
+
+## 🔥 How Streaks Work
+
+A streak counts the days in a row on which you finished **every** scheduled habit.
+
+- Today counts once it is complete, and never breaks the streak before it is over.
+- Days with nothing scheduled are skipped.
+- A scheduled day on which you did not open the app breaks the streak.
+- Changing or deleting a habit does not rewrite the past: every day keeps its own list.
 
 ---
 
@@ -69,67 +96,62 @@
 
 | Technology | Version | Role |
 |------------|---------|------|
-| [Expo](https://expo.dev/) | `SDK 58` | Universal React framework (Managed → CNG prebuild) |
-| [React Native](https://reactnative.dev) | `0.88` | Mobile UI Library |
-| TypeScript | `6.x` | Strict typing and schema integrity |
+| [Expo](https://expo.dev) | `SDK 58` | Development builds, native modules, prebuild |
+| [React Native](https://reactnative.dev) | `0.88` | Mobile UI library |
+| [React](https://react.dev) | `19.3` | UI library, with the React Compiler on |
+| TypeScript | `6.x` | Strict typing |
+| [Expo Router](https://docs.expo.dev/router/introduction/) | `58` | File-based, typed routes |
 
-### Styling & Animations
-
-| Technology | Version | Role |
-|------------|---------|------|
-| Unistyles | `v3` | High-performance dynamic styling and themes |
-| Reanimated | `v4` | Smooth 60fps animations & gesture-driven UI |
-| Pressto | — | Spring-based scale/offset press animations |
-| Google Fonts | — | Space Grotesk, Plus Jakarta Sans, Space Mono |
-
-### Database & State Management
+### Interface & Motion
 
 | Technology | Version | Role |
 |------------|---------|------|
-| [MMKV](https://github.com/mrousavy/react-native-mmkv) | `v4` | High-performance synchronous key-value storage |
-| [Legend State](https://legendapp.com/open-source/state/) | `v3` | Fast observable state management with native MMKV sync |
-| Legend List | `v3` | Optimized large list rendering |
+| [Unistyles](https://www.unistyl.es) | `3.9` | Themes and stylesheets |
+| [Reanimated](https://docs.swmansion.com/react-native-reanimated/) | `4.7` | Falling bricks, sliders and confetti |
+| [Gesture Handler](https://docs.swmansion.com/react-native-gesture-handler/) | `3.3` | The simulator's sliders |
+| [Pressto](https://github.com/enzomanuelmangano/pressto) | `0.8` | Buttons and cards that press into their shadow |
+| [Pulsar](https://github.com/software-mansion/pulsar) | `1.7` | Haptic feedback |
+| [True Sheet](https://github.com/lodev09/react-native-true-sheet) | `4.2` | Native bottom sheets |
+| [Pager View](https://github.com/callstack/react-native-pager-view) | `9.0` | Swiping through onboarding and goal pages |
+
+### State & Storage
+
+| Technology | Version | Role |
+|------------|---------|------|
+| [Legend State](https://legendapp.com/open-source/state/) | `3.0 beta` | Observable state, saved as it changes |
+| [MMKV](https://github.com/mrousavy/react-native-mmkv) | `4.3` | Fast, synchronous storage on the phone |
+| [Expo Notifications](https://docs.expo.dev/versions/latest/sdk/notifications/) | `58` | Local reminders |
 
 ---
 
 ## 🏗️ Architecture Overview
 
 ```
-                        ┌────────────────────────────────────────┐
-                        │             Mobile Client              │
-                        │   (iOS / Android via Expo Prebuild)    │
-                        └───────────────────┬────────────────────┘
-                                            │
-                                User Interaction (Pressto)
-                                            ▼
-                        ┌────────────────────────────────────────┐
-                        │           Legend State Slices          │
-                        │    (habits$, vault$, blueprint$)       │
-                        └───────────┬────────────────┬───────────┘
-                                    │                │
-            Observe State           │                │ App Actions
-            (.get() + observer)     │                │ (Mutations)
-                                    ▼                ▼
-                        ┌───────────┴────┐   ┌───────┴───────────┐
-                        │  MMKV Storage  │   │  Hybrid Logs      │
-                        │(Legend Sync)   │   │  (Raw MMKV Keys)  │
-                        └────────────────┘   └───────────────────┘
+     ┌────────────────────────────────────────────────┐
+     │                    Screens                     │
+     │   Habits · Savings · Projects · Analytics      │
+     └───────┬────────────────────────────────▲───────┘
+             │ appActions                     │ observer + .get()
+             ▼                                │
+     ┌────────────────────────────────────────┴───────┐
+     │              Legend State observables          │
+     │   habitTemplates$ · vaultState$ · todayLog$ …  │
+     └───────┬────────────────────────────────┬───────┘
+             │ sync plugin                    │ one key per day
+             ▼                                ▼
+     ┌────────────────────────────────────────────────┐
+     │                MMKV, on the phone              │
+     │   habits, goals, settings     log:2026-12-26   │
+     └────────────────────────────────────────────────┘
 ```
 
 ### Key Architectural Decisions
 
-- **Local-First Storage**: User data is kept exclusively on their device inside MMKV. Extremely fast, synchronous read/writes.
-- **Hybrid Persistence Model**: Master configuration (e.g., Habit templates) are persisted via Legend State's sync plugin, while daily logs (e.g., `log:2024-03-24`) are written directly to raw MMKV keys to handle dynamic date-based partitioning.
-- **Observable Reactivity**: Components use Legend State's `observer` HOC to render optimally when nested properties change, avoiding unnecessary re-renders.
-- **Neo-Brutalist Primitives**: Custom design system built with `react-native-unistyles` featuring rigid offsets, monospace fonts, and stark contrasts instead of soft shadows and gradients.
-
----
-
-## 🗄️ State & Persistence Workflows
-
-1. **Observable Slices**: State is separated into feature-based slices (`habitsSlice.ts`, `vaultSlice.ts`, `blueprintSlice.ts`).
-2. **Centralized Actions**: All mutations happen via the `appActions` object (`src/state/actions.ts`), ensuring predictable state updates.
-3. **Data Migrations**: Built-in `migration.ts` runs on layout mount to upgrade old storage schemas to newer versions cleanly.
+- **One place for changes**: components read observables, but every mutation goes through `appActions` in `src/state/actions.ts`.
+- **A log for every day**: starting a day copies the scheduled habits into its own record, so later edits leave history alone.
+- **Two ways of saving**: habits, goals and settings are saved by Legend State's sync plugin. Daily logs are written to MMKV under their date, so the app only loads the days it needs.
+- **Sample data stays deleted**: the first launch shows sample goals and projects. They are set once, not merged with saved data, so they do not come back.
+- **Local dates**: days follow the phone's own time zone, and the app moves on to the new day if it is open at midnight.
 
 ---
 
@@ -137,62 +159,45 @@
 
 ```
 src/
-├── app/                         # Expo Router file-based routes
-│   ├── _layout.tsx              # Root layout — fonts, themes, GestureHandler
-│   ├── index.tsx                # Main tabbed interface
-│   ├── editor.tsx               # Modal route for entity creation
-│   └── settings.tsx             # Settings and profile route
+├── app/                      # Routes only (Expo Router)
+│   ├── _layout.tsx           # Fonts, theme, splash screen, startup work
+│   ├── index.tsx             # Onboarding, login or the four tabs
+│   ├── editor.tsx            # Add and edit habits, goals and projects
+│   ├── settings.tsx
+│   └── vault/[id].tsx        # One savings goal
 ├── components/
-│   ├── screens/                 # Full-screen feature components
-│   │   ├── onboarding/          # PagerView onboarding flow
-│   │   ├── entity-editor/       # Habit/Vault/Blueprint forms
-│   │   ├── vault/               # Financial goal screens
-│   │   ├── HabitsScreen.tsx     # Daily routine engine
-│   │   ├── AnalyticsScreen.tsx  # Charts and streaks
-│   │   └── BlueprintScreen.tsx  # Side-project manager
-│   ├── ui/                      # Base UI elements
-│   └── ...
-├── ui/                          # Design-system primitives (Neo-brutalist)
-│   ├── BrutalistCard.tsx        # Card with solid shadow + offset press animation
-│   ├── BrutalistButton.tsx      # Core button component
-│   ├── BrutalistInput.tsx       # Form input fields
-│   ├── Typography.tsx           # Type scale (h1, h2, mono, etc.)
-│   └── haptics.ts               # Haptic feedback wrapper
-├── state/                       # Global observables and MMKV sync
-│   ├── store.ts                 # Barrel exports
-│   ├── actions.ts               # State mutation handlers
-│   ├── plugin.ts                # Legend State MMKV integration
-│   ├── migration.ts             # Version-gated database upgrades
-│   └── slices/                  # Feature state slices
-├── constants/
-│   └── theme.ts                 # Unistyles design tokens
-├── unistyles/                   # Breakpoints and runtime configuration
-└── utils/                       # Date processing and helpers
+│   ├── screens/              # Habits, analytics, projects, settings
+│   │   ├── onboarding/       # The five setup pages
+│   │   ├── vault/            # Goals, history and the simulator
+│   │   └── entity-editor/    # The habit, goal and project forms
+│   └── ui/BrickWall.tsx      # The wall on the habits screen
+├── ui/                       # Design system: cards, buttons, inputs, sheets, haptics
+├── state/
+│   ├── actions.ts            # Every mutation, streaks and insights
+│   ├── store.ts              # One import for all state
+│   ├── slices/               # An observable for each feature
+│   └── migration.ts          # Moves data from older versions
+├── constants/                # Colours, categories, currencies
+├── unistyles/                # Themes and breakpoints
+└── utils/                    # Dates, savings maths, notifications
 ```
 
----
-
-## 🗺️ Pages & Screens
-
-| Route / Tab | Description |
-|-------|-------------|
-| `Engine` (Habits) | Daily habit tracking isolated by date to build streaks |
-| `Vault` | Financial goal setting, visualizing savings target progression |
-| `Blueprint` | Side-project and task tracker with categorization |
-| `Analytics` | Heatmaps and consistency metrics across all active tracking |
-| `Editor Modal` | Universal creation form for routines, goals, and projects |
-| `Settings` | Data management, debug tools (in `__DEV__`), and theme overrides |
+In the code the tabs keep their first names: `engine` is Habits, `vault` is Savings and `blueprint` is Projects.
 
 ---
 
-## 🚀 Key Features
+## 📱 Screens
 
-- **Neo-Brutalist Design System**: Bold black borders (`borderWidth: 3`), hard offset shadows, uppercase headings, and high-contrast color palettes.
-- **Deep Haptic Integration**: Rich tactile feedback (`react-native-pulsar`) matching interactions—from soft list scrolls to rigid button presses and success ticks.
-- **Advanced Press Interactions**: Custom `pressto` animated wrappers providing translating offset effects that perfectly align with the solid shadows when pressed.
-- **Legendary Performance**: Direct MMKV synchronous data layer paired with `@legendapp/list` for ultra-fast infinite scrolling.
-- **Dark Mode Ready**: Deep slate dark theme accented with mint greens and vivid golds powered by Unistyles.
-- **Offline Reliability**: 100% device-local storage. No loading spinners, no network requests.
+| Screen | What it does |
+|--------|--------------|
+| Habits | Today's habits by category, notes, and the brick wall |
+| Savings | Your goals, and how far along each one is |
+| Goal | Its history, the simulator, and "Add money" |
+| Projects | Ignored and active projects with their milestones |
+| Analytics | Week, month and year, insights, "Share week" |
+| Editor | Add, change and delete habits, goals and projects |
+| Settings | Profile, appearance, currency, reminders, log out |
+| Onboarding | Name and avatar, first habits, theme, reminder |
 
 ---
 
@@ -200,9 +205,11 @@ src/
 
 ### Prerequisites
 
-- Node.js `>= 20.0`
-- [Bun](https://bun.sh) (Required as the package manager)
-- macOS (for iOS development)
+- Node.js `22.13+` or `24.3+`
+- [Bun](https://bun.sh)
+- Xcode for iOS, or Android Studio for Android
+
+The app uses native modules, so it needs a development build. Expo Go will not open it.
 
 ### Installation
 
@@ -211,31 +218,50 @@ src/
 git clone https://github.com/Priyanshu0007/brikday.git
 cd brikday
 
-# Install dependencies using Bun
+# Install dependencies
 bun install
 
-# Generate native Android and iOS folders via Expo CNG
-bun run prebuild
-
-# Start the Expo development server
-bun start
-
-# Run on Simulator/Emulator
-bun run ios
-# or
-bun run android
+# Build and open the app
+bun run ios      # or: bun run android
 ```
+
+After the first build, `bun start` is enough unless native packages change.
+
+### Scripts
+
+| Command | Description |
+|---------|-------------|
+| `bun start` | Start the development server |
+| `bun run ios` | Build and run on iOS |
+| `bun run android` | Build and run on Android |
+| `bun run test` | Run the tests |
+| `bun run lint` | Run ESLint |
+| `bun run format` | Format the code with Prettier |
+| `bun run prebuild` | Generate the native `ios` and `android` folders |
+| `bun run build:android-apk` | Build a release APK |
+| `bun run build:ios-release` | Build and run a release build on iOS |
+
+In a development build, the developer menu can reset the app, restart the current day and send a test notification.
 
 ---
 
 ## 🎨 Design System
 
-- **Neo-Brutalist Theme**: Uses high-contrast backgrounds, stark black borders, flat accent colors, and no gradients.
-- **Typography Guidelines**:
-  - Headings: `Space Grotesk Bold` for high-impact titles.
-  - Body: `Plus Jakarta Sans` for readable descriptions and long-form text.
-  - Data: `Space Mono` for numeric metrics, streaks, and currency.
-- **Interactive Gestures**: Cards and buttons utilize an offset translation animation that visually depresses the element into its hard shadow.
+- **Neo-brutalist**: flat surfaces, 3px black outlines and hard shadows with no blur. Pressing a button moves it into its shadow.
+- **Four signals**: amber for the current choice and main buttons, green for done, red for missed or ignored, black for structure.
+- **Categories in colour**: each habit category has its own tag, the same in both themes.
+- **Dark mode keeps the black**: depth comes from steps of charcoal, not from light borders.
+- **Type**: Space Grotesk Bold for headings, Plus Jakarta Sans for reading, Space Mono for labels and numbers.
+
+---
+
+## 🔒 Data and Privacy
+
+- Habits, daily logs, goals and projects are saved on the phone with MMKV. The app has no server and sends nothing.
+- Reminders are local notifications. The app asks for permission only when you turn one on.
+- "Log out" puts the app behind its login screen. It deletes nothing.
+- There is no sync or export yet, so removing the app removes its data.
+- Data is not encrypted by the app, and there is no passcode.
 
 ---
 
