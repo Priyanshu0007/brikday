@@ -1,9 +1,9 @@
 import React, { useState, useRef } from 'react';
 import { View, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { goBack } from '@/utils/navigation';
 import { observer } from '@legendapp/state/react';
-import PagerView from 'react-native-pager-view';
+import { PagerView, type PagerViewHandle } from '@/ui/PagerView';
 import { useUnistyles } from 'react-native-unistyles';
 import { Typography } from '@/ui/Typography';
 import { BrutalistButton } from '@/ui/BrutalistButton';
@@ -15,7 +15,7 @@ import { stylesheet } from './styles';
 export const EntityEditorScreen = observer(() => {
   const { theme } = useUnistyles();
   const [activeTab, setActiveTab] = useState<'engine' | 'vault' | 'blueprint'>('engine');
-  const pagerRef = useRef<PagerView>(null);
+  const pagerRef = useRef<PagerViewHandle>(null);
   const tabs = ['engine', 'vault', 'blueprint'] as const;
   const tabLabels: Record<(typeof tabs)[number], string> = {
     engine: 'HABITS',
@@ -33,7 +33,7 @@ export const EntityEditorScreen = observer(() => {
       <View style={stylesheet.header}>
         <Typography variant="h2">YOUR DATA</Typography>
         <BrutalistButton
-          onPress={() => router.back()}
+          onPress={() => goBack()}
           size="sm"
           backgroundColor={theme.colors.danger}
         >

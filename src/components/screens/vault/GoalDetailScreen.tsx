@@ -2,7 +2,9 @@ import React, { useState, useRef } from 'react';
 import { View, ScrollView, Alert, Pressable, Text } from 'react-native';
 import { observer } from '@legendapp/state/react';
 import { useUnistyles } from 'react-native-unistyles';
-import { router } from 'expo-router';
+import { Redirect } from 'expo-router';
+import { goBack } from '@/utils/navigation';
+import { formatAmount, parseAmount } from '@/utils/number';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { appActions, vaultState$, userState$, vaultCelebration$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
@@ -15,14 +17,14 @@ import { VaultSimulator } from './VaultSimulator';
 import { stylesheet } from './styles';
 import { ConfettiOverlay } from '@/ui/ConfettiOverlay';
 import { PressableScale } from 'pressto';
-import PagerView from 'react-native-pager-view';
+import { PagerView, type PagerViewHandle } from '@/ui/PagerView';
 
 export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
   const { theme } = useUnistyles();
   const goal$ = vaultState$.find((g) => g.id.get() === goalId);
   const celebration = vaultCelebration$.get();
 
-  const pagerRef = useRef<PagerView>(null);
+  const pagerRef = useRef<PagerViewHandle>(null);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const [addSavingVisible, setAddSavingVisible] = useState(false);
@@ -30,7 +32,7 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
   const [sourceInput, setSourceInput] = useState('');
   const [commentInput, setCommentInput] = useState('');
 
-  if (!goal$) return null;
+  if (!goal$) return <Redirect href="/" />;
 
   const saved = goal$.saved.get();
   const target = goal$.target.get();
@@ -43,7 +45,7 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
   const currencySymbol = getCurrencySymbol(currencyCode);
 
   const handleSaveTransactionSubmit = () => {
-    const parsedAmount = parseFloat(amountInput);
+    const parsedAmount = parseAmount(amountInput);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
       Alert.alert('Invalid Input', 'Please enter a valid positive savings amount.');
       return;
@@ -65,7 +67,7 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
       {/* Header */}
       <View style={stylesheet.detailHeader}>
         <PressableScale
-          onPress={() => router.back()}
+          onPress={() => goBack()}
           style={stylesheet.backButton}
         >
           <Typography variant="bodyBold">◀ BACK</Typography>
@@ -81,9 +83,9 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
           <Typography variant="h2">{percentage}%</Typography>
           <Typography variant="mono" style={stylesheet.savedCaption}>
             <Text style={{ fontFamily: theme.fonts.body }}>{currencySymbol}</Text>
-            {saved.toLocaleString()} /{' '}
+            {formatAmount(saved)} /{' '}
             <Text style={{ fontFamily: theme.fonts.body }}>{currencySymbol}</Text>
-            {target.toLocaleString()} SAVED
+            {formatAmount(target)} SAVED
           </Typography>
         </View>
         <View style={stylesheet.staticTrackContainer}>
@@ -140,7 +142,9 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
           backgroundColor={theme.colors.success}
           size="lg"
         >
-          <Typography variant="h3">+ ADD MONEY</Typography>
+          <Typography variant="h3" color={theme.colors.onAccent}>
+            + ADD MONEY
+          </Typography>
         </BrutalistButton>
       </View>
 

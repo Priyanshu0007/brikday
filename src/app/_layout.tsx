@@ -1,7 +1,7 @@
 import '@/unistyles';
 import { useEffect } from 'react';
 import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from 'expo-router';
-import { useColorScheme, AppState, StatusBar, InteractionManager } from 'react-native';
+import { useColorScheme, AppState, StatusBar } from 'react-native';
 import { useFonts } from 'expo-font';
 import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import {
@@ -9,20 +9,19 @@ import {
   PlusJakartaSans_700Bold,
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { SpaceMono_400Regular } from '@expo-google-fonts/space-mono';
-import { useUnistyles, UnistylesRuntime } from 'react-native-unistyles';
+import { UnistylesRuntime } from 'react-native-unistyles';
 import { observer } from '@legendapp/state/react';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { setupDevMenu } from '@/state/devtool';
 import { migrateToLogSystem } from '@/state/migration';
-import { appActions, uiState$ } from '@/state/store';
+import { appActions, notificationState$, uiState$ } from '@/state/store';
 import * as Notifications from 'expo-notifications';
 import { requestNotificationPermissions } from '@/utils/notifications';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
     shouldPlaySound: true,
     shouldSetBadge: false,
     shouldShowBanner: true,
@@ -32,36 +31,36 @@ Notifications.setNotificationHandler({
 
 export default observer(function TabLayout() {
   const colorScheme = useColorScheme();
-  const { theme } = useUnistyles();
   const userTheme = uiState$.theme.get() || 'system';
+
+  const activeTheme =
+    userTheme === 'system' ? (colorScheme === 'dark' ? 'dark' : 'light') : userTheme;
+  const barStyle = activeTheme === 'dark' ? 'light-content' : 'dark-content';
 
   useEffect(() => {
     // Dynamically apply selected theme configuration to Unistyles
-    const activeTheme =
-      userTheme === 'system' ? (colorScheme === 'dark' ? 'dark' : 'light') : userTheme;
-
     if (UnistylesRuntime.themeName !== activeTheme) {
       UnistylesRuntime.setTheme(activeTheme);
     }
-  }, [userTheme, colorScheme]);
+  }, [activeTheme]);
 
   useEffect(() => {
     if (__DEV__) {
       setupDevMenu();
     }
 
-    InteractionManager.runAfterInteractions(() => {
+    const startupTask = requestIdleCallback(() => {
       // Run one-time migration and init daily log
       migrateToLogSystem();
       appActions.loadTodayLog();
 
-      // Request notification permissions and reschedule
-      (async () => {
-        const granted = await requestNotificationPermissions();
-        if (granted) {
-          appActions.rescheduleNotifications();
-        }
-      })();
+      // Refresh reminders. New users are asked for permission when they first enable one,
+      // not by a system prompt over the splash screen.
+      if (Object.values(notificationState$.peek()).some((pref) => pref.enabled)) {
+        requestNotificationPermissions().then((granted) => {
+          if (granted) appActions.rescheduleNotifications();
+        });
+      }
     });
 
     const subscription = AppState.addEventListener('change', (nextAppState) => {
@@ -71,6 +70,7 @@ export default observer(function TabLayout() {
     });
 
     return () => {
+      cancelIdleCallback(startupTask);
       subscription.remove();
     };
   }, []);
@@ -87,12 +87,10 @@ export default observer(function TabLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-        <StatusBar
-          barStyle={theme.colors.background === '#FFFFFF' ? 'dark-content' : 'light-content'}
-          backgroundColor={theme.colors.background}
-        />
-        <AnimatedSplashOverlay />
+      <ThemeProvider value={activeTheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <StatusBar barStyle={barStyle} />
+        {/* Android's splash screen resets the bar to the system theme when it closes */}
+        <AnimatedSplashOverlay onFinish={() => StatusBar.setBarStyle(barStyle)} />
         <Stack screenOptions={{ headerShown: false }} />
       </ThemeProvider>
     </GestureHandlerRootView>

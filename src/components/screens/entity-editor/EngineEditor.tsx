@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { View, TouchableOpacity, ScrollView } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
+import React, { useRef, useState } from 'react';
+import { Alert, View, TouchableOpacity, ScrollView, type ScrollViewInstance } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { observer } from '@legendapp/state/react';
 import { habitTemplates$, appActions, ScheduleType } from '@/state/store';
 import { useUnistyles } from 'react-native-unistyles';
@@ -35,6 +35,7 @@ export const EngineEditor = observer(() => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const formScrollRef = useRef<ScrollViewInstance>(null);
 
   // Form State
   const [title, setTitle] = useState('');
@@ -87,6 +88,15 @@ export const EngineEditor = observer(() => {
   };
 
   const handleSave = () => {
+    if (!title.trim()) {
+      Alert.alert('Name Needed', 'Please give this habit a name.');
+      return;
+    }
+    if (scheduleType === 'specific_days' && specificDays.length === 0) {
+      Alert.alert('No Days Selected', 'Please pick at least one day for this habit.');
+      return;
+    }
+
     const finalCategory = isCustomCategory ? customCategoryName.trim().toUpperCase() : category.toUpperCase();
     const finalColor = categoryColor;
 
@@ -187,7 +197,7 @@ export const EngineEditor = observer(() => {
           setIsAdding(false);
         }}
         title={isAdding ? 'NEW HABIT' : 'EDIT HABIT'}
-        scrollable
+        scrollableRef={formScrollRef}
         footer={
           <BrutalistButton
             onPress={handleSave}
@@ -197,7 +207,12 @@ export const EngineEditor = observer(() => {
           </BrutalistButton>
         }
       >
-        <ScrollView contentContainerStyle={stylesheet.formContainer} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          ref={formScrollRef}
+          contentContainerStyle={stylesheet.formContainer}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           <BrutalistInput
             label="HABIT NAME"
             value={title}

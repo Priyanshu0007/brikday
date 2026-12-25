@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, FlatList, Dimensions } from 'react-native';
+import { View, ScrollView, Dimensions } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { BrutalistCard } from '@/ui/BrutalistCard';
 import { Typography } from '@/ui/Typography';
@@ -44,10 +44,11 @@ interface EmojiPickerProps {
 }
 
 const numColumns = 5;
+const GAP = 8;
 const screenWidth = Dimensions.get('window').width;
 // Assuming some padding around the modal, say 32 (16 on each side), gap 8
 const availableWidth = screenWidth - 32;
-const cardSize = (availableWidth - (numColumns - 1) * 8) / numColumns;
+const cardSize = Math.floor((availableWidth - (numColumns - 1) * GAP) / numColumns);
 
 export const EmojiPicker = ({ onSelect, selectedEmoji }: EmojiPickerProps) => {
   const { theme } = useUnistyles();
@@ -57,14 +58,15 @@ export const EmojiPicker = ({ onSelect, selectedEmoji }: EmojiPickerProps) => {
     onSelect(emoji);
   };
 
-  const renderItem = ({ item }: { item: string }) => {
+  const renderItem = (item: string) => {
     const isSelected = selectedEmoji === item;
 
     return (
       <BrutalistCard
+        key={item}
         onPress={() => handleSelect(item)}
         backgroundColor={isSelected ? theme.colors.warning : theme.colors.paper}
-        style={[styles.emojiCard, { width: cardSize, height: cardSize }]}
+        style={[styles.emojiCard, { width: cardSize }]}
       >
         <Typography style={styles.emojiText}>{item}</Typography>
       </BrutalistCard>
@@ -73,15 +75,14 @@ export const EmojiPicker = ({ onSelect, selectedEmoji }: EmojiPickerProps) => {
 
   return (
     <View style={styles.container}>
-      <FlatList
-        data={COMMON_EMOJIS}
-        keyExtractor={(item) => item}
-        renderItem={renderItem}
-        numColumns={numColumns}
-        columnWrapperStyle={styles.row}
+      <ScrollView
+        nestedScrollEnabled
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-      />
+      >
+        {COMMON_EMOJIS.map(renderItem)}
+      </ScrollView>
     </View>
   );
 };
@@ -92,18 +93,21 @@ const styles = StyleSheet.create((theme) => ({
     width: '100%',
   },
   listContent: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: GAP,
+    rowGap: GAP,
     paddingVertical: 8,
   },
-  row: {
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
   emojiCard: {
+    alignSelf: 'auto',
+    marginVertical: 0,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 0,
   },
   emojiText: {
     fontSize: 24,
+    textAlign: 'center',
   },
 }));

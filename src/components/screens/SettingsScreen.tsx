@@ -1,15 +1,26 @@
 import React, { useState } from 'react';
-import { View, ScrollView, LayoutAnimation, UIManager, Platform, Pressable } from 'react-native';
+import {
+  Alert,
+  LayoutAnimation,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  UIManager,
+  View,
+} from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { router } from 'expo-router';
 import { observer } from '@legendapp/state/react';
-import { userState$, statsState$, appActions, uiState$, notificationState$ } from '@/state/store';
+import { userState$, streak$, appActions, uiState$, notificationState$ } from '@/state/store';
 import { Typography } from '@/ui/Typography';
 import { BrutalistCard } from '@/ui/BrutalistCard';
 import { BrutalistButton } from '@/ui/BrutalistButton';
 import { BrutalistInput } from '@/ui/BrutalistInput';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
 import { CURRENCY_OPTIONS } from '@/constants/currency';
+import { requestNotificationPermissions } from '@/utils/notifications';
+import { TimeInput } from './TimeInput';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -23,7 +34,7 @@ const THEME_OPTIONS = [
 
 export const SettingsScreen = observer(function SettingsScreen() {
   const user = userState$.get();
-  const stats = statsState$.get();
+  const streak = streak$.get();
   const { theme } = useUnistyles();
 
   // Sheet visible state
@@ -77,46 +88,38 @@ export const SettingsScreen = observer(function SettingsScreen() {
   const currentCurrency = user.currencyCode || 'USD';
   const notifPrefs = notificationState$.get();
 
-  const handleToggleMorning = () => {
-    appActions.updateNotificationSettings({
-      morningReminder: { ...notifPrefs.morningReminder, enabled: !notifPrefs.morningReminder.enabled },
-    });
-  };
-
-  const handleUpdateMorningTime = (field: 'hour' | 'minute', val: string) => {
-    const num = parseInt(val, 10);
-    if (!isNaN(num)) {
-      appActions.updateNotificationSettings({
-        morningReminder: { ...notifPrefs.morningReminder, [field]: num },
-      });
+  const toggleNotification = async (key: 'morningReminder' | 'eveningRecap' | 'streakAlert') => {
+    const enabled = !notifPrefs[key].enabled;
+    if (enabled && !(await requestNotificationPermissions())) {
+      Alert.alert(
+        'Notifications Are Off',
+        'Allow notifications for Brikday in your device settings to use reminders.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => Linking.openSettings() },
+        ],
+      );
+      return;
     }
+    appActions.updateNotificationSettings({ [key]: { ...notifPrefs[key], enabled } });
   };
 
-  const handleToggleEvening = () => {
-    appActions.updateNotificationSettings({
-      eveningRecap: { ...notifPrefs.eveningRecap, enabled: !notifPrefs.eveningRecap.enabled },
-    });
+  const updateReminderTime = (
+    key: 'morningReminder' | 'eveningRecap',
+    field: 'hour' | 'minute',
+    value: number,
+  ) => {
+    appActions.updateNotificationSettings({ [key]: { ...notifPrefs[key], [field]: value } });
   };
-
-  const handleUpdateEveningTime = (field: 'hour' | 'minute', val: string) => {
-    const num = parseInt(val, 10);
-    if (!isNaN(num)) {
-      appActions.updateNotificationSettings({
-        eveningRecap: { ...notifPrefs.eveningRecap, [field]: num },
-      });
-    }
-  };
-
-  const handleToggleStreak = () => {
-    appActions.updateNotificationSettings({
-      streakAlert: { enabled: !notifPrefs.streakAlert.enabled },
-    });
-  };
-
 
   return (
     <View style={stylesheet.outerContainer}>
-      <ScrollView style={stylesheet.container} contentContainerStyle={stylesheet.scrollContent}>
+      <ScrollView
+        style={stylesheet.container}
+        contentContainerStyle={stylesheet.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
         {/* Title */}
         <View style={stylesheet.header}>
           <Typography variant="h2" uppercase>
@@ -131,17 +134,17 @@ export const SettingsScreen = observer(function SettingsScreen() {
         <BrutalistCard backgroundColor={theme.colors.warning}>
           <View style={stylesheet.profileRow}>
             <View style={stylesheet.avatarPlaceholder}>
-              <Typography variant="h2">[O]</Typography>
+              <Typography style={stylesheet.avatarEmoji}>{user.avatarEmoji || '🧱'}</Typography>
             </View>
             <View style={stylesheet.profileDetails}>
-              <Typography variant="h3" uppercase>
+              <Typography variant="h3" color={theme.colors.onAccent} uppercase>
                 {user.username}
               </Typography>
               <Typography variant="mono" style={stylesheet.profileRoleText}>
                 {user.role}
               </Typography>
               <Typography variant="bodyBold" style={stylesheet.streakCount}>
-                🔥 STREAK: {stats.streak} DAYS
+                🔥 STREAK: {streak} {streak === 1 ? 'DAY' : 'DAYS'}
               </Typography>
             </View>
           </View>
@@ -294,7 +297,7 @@ export const SettingsScreen = observer(function SettingsScreen() {
         <View style={stylesheet.actionList}>
           {/* Morning Reminder */}
           <BrutalistCard backgroundColor={theme.colors.background}>
-            <Pressable onPress={handleToggleMorning} style={stylesheet.accordionHeader}>
+            <Pressable onPress={() => toggleNotification('morningReminder')} style={stylesheet.accordionHeader}>
               <View style={stylesheet.actionTextWrapper}>
                 <Typography variant="bodyBold">MORNING REMINDER</Typography>
                 <Typography variant="caption">Time to build.</Typography>
@@ -306,21 +309,19 @@ export const SettingsScreen = observer(function SettingsScreen() {
             {notifPrefs.morningReminder.enabled && (
               <View style={stylesheet.timePickerRow}>
                 <View style={stylesheet.timeInputWrapper}>
-                  <BrutalistInput
+                  <TimeInput
                     label="HOUR (0-23)"
-                    value={String(notifPrefs.morningReminder.hour)}
-                    onChangeText={(val) => handleUpdateMorningTime('hour', val)}
-                    keyboardType="numeric"
-                    maxLength={2}
+                    value={notifPrefs.morningReminder.hour}
+                    max={23}
+                    onChange={(value) => updateReminderTime('morningReminder', 'hour', value)}
                   />
                 </View>
                 <View style={stylesheet.timeInputWrapper}>
-                  <BrutalistInput
+                  <TimeInput
                     label="MINUTE (0-59)"
-                    value={String(notifPrefs.morningReminder.minute).padStart(2, '0')}
-                    onChangeText={(val) => handleUpdateMorningTime('minute', val)}
-                    keyboardType="numeric"
-                    maxLength={2}
+                    value={notifPrefs.morningReminder.minute}
+                    max={59}
+                    onChange={(value) => updateReminderTime('morningReminder', 'minute', value)}
                   />
                 </View>
               </View>
@@ -329,7 +330,7 @@ export const SettingsScreen = observer(function SettingsScreen() {
 
           {/* Evening Recap */}
           <BrutalistCard backgroundColor={theme.colors.background}>
-            <Pressable onPress={handleToggleEvening} style={stylesheet.accordionHeader}>
+            <Pressable onPress={() => toggleNotification('eveningRecap')} style={stylesheet.accordionHeader}>
               <View style={stylesheet.actionTextWrapper}>
                 <Typography variant="bodyBold">EVENING RECAP</Typography>
                 <Typography variant="caption">Did you finish your habits?</Typography>
@@ -341,21 +342,19 @@ export const SettingsScreen = observer(function SettingsScreen() {
             {notifPrefs.eveningRecap.enabled && (
               <View style={stylesheet.timePickerRow}>
                 <View style={stylesheet.timeInputWrapper}>
-                  <BrutalistInput
+                  <TimeInput
                     label="HOUR (0-23)"
-                    value={String(notifPrefs.eveningRecap.hour)}
-                    onChangeText={(val) => handleUpdateEveningTime('hour', val)}
-                    keyboardType="numeric"
-                    maxLength={2}
+                    value={notifPrefs.eveningRecap.hour}
+                    max={23}
+                    onChange={(value) => updateReminderTime('eveningRecap', 'hour', value)}
                   />
                 </View>
                 <View style={stylesheet.timeInputWrapper}>
-                  <BrutalistInput
+                  <TimeInput
                     label="MINUTE (0-59)"
-                    value={String(notifPrefs.eveningRecap.minute).padStart(2, '0')}
-                    onChangeText={(val) => handleUpdateEveningTime('minute', val)}
-                    keyboardType="numeric"
-                    maxLength={2}
+                    value={notifPrefs.eveningRecap.minute}
+                    max={59}
+                    onChange={(value) => updateReminderTime('eveningRecap', 'minute', value)}
                   />
                 </View>
               </View>
@@ -364,7 +363,7 @@ export const SettingsScreen = observer(function SettingsScreen() {
 
           {/* Streak Alert */}
           <BrutalistCard backgroundColor={theme.colors.background}>
-            <Pressable onPress={handleToggleStreak} style={stylesheet.accordionHeader}>
+            <Pressable onPress={() => toggleNotification('streakAlert')} style={stylesheet.accordionHeader}>
               <View style={stylesheet.actionTextWrapper}>
                 <Typography variant="bodyBold">STREAK ALERT</Typography>
                 <Typography variant="caption">Warn if streak is at risk at 21:30</Typography>
@@ -454,16 +453,20 @@ const stylesheet = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  avatarEmoji: {
+    fontSize: 32,
+  },
   profileDetails: {
     flex: 1,
   },
   profileRoleText: {
     fontSize: 12,
-    color: theme.colors.text,
+    color: theme.colors.onAccent,
     opacity: 0.8,
     marginTop: 2,
   },
   streakCount: {
+    color: theme.colors.onAccent,
     fontSize: 13,
     marginTop: 6,
   },

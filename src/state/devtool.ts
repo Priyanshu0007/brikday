@@ -5,7 +5,7 @@ import { habitTemplates$ } from './slices/habitsSlice';
 import { vaultState$ } from './slices/vaultSlice';
 import { blueprintState$ } from './slices/blueprintSlice';
 import { uiState$ } from './slices/uiSlice';
-import { statsState$ } from './slices/statsSlice';
+import { notificationState$ } from './slices/notificationSlice';
 import { todayLog$, logIndex$, mmkvStorage } from './slices/dailyLogSlice';
 import { initialProjects } from './hardcoded-data/blueprint';
 import { initialVaultGoals } from './hardcoded-data/vault';
@@ -29,7 +29,11 @@ export const resetAppAndStorage = () => {
       isLoggedIn: false,
       currencyCode: 'USD',
     });
-    statsState$.set({ streak: 12 });
+    notificationState$.set({
+      morningReminder: { enabled: false, hour: 7, minute: 0 },
+      eveningRecap: { enabled: false, hour: 20, minute: 0 },
+      streakAlert: { enabled: false },
+    });
     habitTemplates$.set([]);
     todayLog$.set(null);
     logIndex$.set([]);

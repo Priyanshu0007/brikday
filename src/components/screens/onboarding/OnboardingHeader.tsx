@@ -9,7 +9,7 @@ export function OnboardingHeader() {
   return (
     <View style={styles.header}>
       <Typography variant="h1" style={styles.brandTitle} uppercase>
-        BRICKDAY
+        BRIKDAY
       </Typography>
       <Typography variant="mono" style={styles.brandSubtitle}>
         BUILD YOUR LIFE, BRICK BY BRICK

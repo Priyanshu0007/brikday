@@ -26,7 +26,7 @@ export function AnimatedDot({ index, activeIndex }: AnimatedDotProps) {
       theme.colors.textMuted,
     ]);
     return { width, backgroundColor: bgColor };
-  }, [theme.colors.border, theme.colors.textMuted]);
+  });
 
   return <Animated.View style={[styles.dot, animatedStyle]} />;
 }

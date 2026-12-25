@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { OnboardingScreen } from '@/components/screens/onboarding';
-import { appActions, authState$, statsState$, todayLog$, uiState$, userState$ } from '@/state/store';
+import { appActions, authState$, streak$, today$, todayLog$, uiState$, userState$ } from '@/state/store';
 import { Typography } from '@/ui/Typography';
 import { observer } from '@legendapp/state/react';
 import { router } from 'expo-router';
@@ -20,19 +20,19 @@ import { PressableScale } from 'pressto';
 
 const DashboardHeader = observer(() => {
   const user = userState$.get();
-  const stats = statsState$.get();
+  const streak = streak$.get();
   const { theme } = useUnistyles();
 
   return (
     <View style={styles.header}>
       <View style={styles.headerTitleRow}>
         <Typography variant="h2" uppercase style={styles.headerLogo}>
-          BRICKDAY
+          BRIKDAY
         </Typography>
         <View style={styles.headerRightRow}>
           <View style={styles.streakBadge}>
             <Typography variant="mono" style={styles.streakText}>
-              🔥 {stats.streak}D STREAK
+              🔥 {streak}D STREAK
             </Typography>
           </View>
           <PressableScale
@@ -68,15 +68,13 @@ const AppDashboard = observer(() => {
 
   const log = todayLog$.get();
   const dismissedDate = uiState$.dismissedStartDayPromptForDate.get();
-  const todayStr = getLocalDateString();
+  const todayStr = today$.get();
   const showPrompt = !log && dismissedDate !== todayStr;
 
   useEffect(() => {
-    // Check if the current log's date is older than today
+    // Load the new day when the app stays open past midnight
     const checkRollover = () => {
-      const currentLog = todayLog$.get();
-      const currentTodayStr = getLocalDateString();
-      if (currentLog && currentLog.date !== currentTodayStr) {
+      if (today$.peek() !== getLocalDateString()) {
         appActions.loadTodayLog();
       }
     };
@@ -241,6 +239,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: 2,
   },
   streakText: {
+    color: theme.colors.onAccent,
     fontSize: 11,
     fontWeight: 'bold',
   },

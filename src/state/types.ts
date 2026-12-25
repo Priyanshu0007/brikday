@@ -73,10 +73,6 @@ export interface UserProfile {
   currencyCode: string;
 }
 
-export interface StatsProfile {
-  streak: number;
-}
-
 export interface AuthState {
   status: 'onboarding' | 'login' | 'authenticated';
 }

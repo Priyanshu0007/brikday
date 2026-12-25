@@ -1,4 +1,5 @@
-import { mmkvStorage } from './slices/dailyLogSlice';
+import { logIndex$, mmkvStorage } from './slices/dailyLogSlice';
+import { habitTemplates$ } from './slices/habitsSlice';
 import { HabitTemplate, DailyLog } from './types';
 import { getLocalDateString, isHabitActiveOnDate, parseLocalDateString } from '@/utils/date';
 
@@ -73,8 +74,10 @@ export function migrateToLogSystem() {
     }
 
     // 3. Save templates and mark migration complete
-    mmkvStorage.set('habitTemplates', JSON.stringify(templates));
-    mmkvStorage.set('logIndex', JSON.stringify(logsIndex));
+    // Through the observables: they are already loaded, so a raw write would stay invisible
+    // until restart and be overwritten by the next change
+    habitTemplates$.set(templates);
+    logIndex$.set(logsIndex);
 
     mmkvStorage.set('migrationVersion', '2');
   } catch (error) {

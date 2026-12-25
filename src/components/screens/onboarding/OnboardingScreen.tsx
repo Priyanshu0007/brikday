@@ -3,10 +3,15 @@
 import React, { useRef, useState, useCallback } from 'react';
 import { View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
-import PagerView, { PagerViewOnPageScrollEvent, PagerViewOnPageSelectedEvent } from 'react-native-pager-view';
+import {
+  PagerView,
+  type PagerViewHandle,
+  type PagerViewOnPageScrollEvent,
+  type PagerViewOnPageSelectedEvent,
+} from '@/ui/PagerView';
 import { appActions, OnboardingV2Config } from '@/state/store';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useUnistyles } from 'react-native-unistyles';
+import { UnistylesRuntime, useUnistyles } from 'react-native-unistyles';
 import { ONBOARDING_HABIT_OPTIONS, OnboardingHabitOption } from '@/state/hardcoded-data/onboarding-habits';
 import { TOTAL_SLIDES } from './constants';
 import { styles } from './styles';
@@ -20,7 +25,7 @@ import { NotificationSlide } from './NotificationSlide';
 
 export function OnboardingScreen() {
   useUnistyles();
-  const pagerRef = useRef<PagerView>(null);
+  const pagerRef = useRef<PagerViewHandle>(null);
   const [currentPage, setCurrentPage] = useState(0);
   const activeIndex = useSharedValue(0);
 
@@ -30,7 +35,10 @@ export function OnboardingScreen() {
   const [currencyCode, setCurrencyCode] = useState('USD');
   const [selectedHabitKeys, setSelectedHabitKeys] = useState<string[]>([]);
   const [customHabits, setCustomHabits] = useState<{ title: string; emoji: string }[]>([]);
-  const [selectedTheme, setSelectedTheme] = useState<'light' | 'dark'>('light');
+  const [selectedTheme, setSelectedTheme] = useState<'light' | 'dark'>(
+    // Start from what is on screen, i.e. the system theme
+    () => (UnistylesRuntime.themeName === 'dark' ? 'dark' : 'light'),
+  );
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [reminderHour, setReminderHour] = useState(7);
   const [reminderMinute, setReminderMinute] = useState(0);

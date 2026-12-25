@@ -18,6 +18,13 @@ import { HabitTemplate, DailyLog } from '../types';
 import { appActions } from '../actions';
 import { todayLog$, logIndex$ } from '../slices/dailyLogSlice';
 import { habitTemplates$ } from '../slices/habitsSlice';
+import { blueprintState$ } from '../slices/blueprintSlice';
+import { notificationState$ } from '../slices/notificationSlice';
+import { userState$ } from '../slices/userSlice';
+import { authState$ } from '../slices/authSlice';
+import { migrateToLogSystem } from '../migration';
+import * as notifications from '@/utils/notifications';
+import { streak$ } from '../store';
 import { vaultState$, vaultCelebration$ } from '../slices/vaultSlice';
 
 // ─── Module mocks (must come before imports that depend on them) ──────────
@@ -38,6 +45,7 @@ jest.mock('@/utils/notifications', () => ({
   scheduleMorningReminder: jest.fn(),
   scheduleEveningRecap: jest.fn(),
   scheduleStreakAlert: jest.fn(),
+  requestNotificationPermissions: jest.fn(async () => true),
 }));
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
@@ -50,8 +58,8 @@ function makeHabit(overrides: Partial<HabitTemplate> = {}): HabitTemplate {
     emoji: '✅',
     scheduleType: 'daily',
     specificDays: [],
-    startDate: new Date('2026-01-01').getTime(),
-    createdAt: new Date('2026-01-01').getTime(),
+    startDate: new Date('2026-01-01T00:00').getTime(),
+    createdAt: new Date('2026-01-01T00:00').getTime(),
     ...overrides,
   };
 }
@@ -129,38 +137,38 @@ beforeEach(() => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 describe('isHabitActiveOnDate()', () => {
-  const startDate = new Date('2026-06-01'); // a Monday
+  const startDate = new Date('2026-06-01T00:00'); // a Monday
 
   test('daily schedule — returns true on any day after startDate', () => {
     const habit = makeHabit({ scheduleType: 'daily', startDate: startDate.getTime() });
 
     // Same day
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-01'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-01T00:00'))).toBe(true);
     // 10 days later
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-11'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-11T00:00'))).toBe(true);
     // 100 days later
-    expect(isHabitActiveOnDate(habit, new Date('2026-09-09'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-09-09T00:00'))).toBe(true);
   });
 
   test('returns false before startDate', () => {
     const habit = makeHabit({ scheduleType: 'daily', startDate: startDate.getTime() });
-    expect(isHabitActiveOnDate(habit, new Date('2026-05-31'))).toBe(false);
+    expect(isHabitActiveOnDate(habit, new Date('2026-05-31T00:00'))).toBe(false);
     expect(isHabitActiveOnDate(habit, new Date('2025-12-25'))).toBe(false);
   });
 
   test('returns false on/after archivedAt date', () => {
-    const archiveDate = new Date('2026-06-10');
+    const archiveDate = new Date('2026-06-10T00:00');
     const habit = makeHabit({
       scheduleType: 'daily',
       startDate: startDate.getTime(),
       archivedAt: archiveDate.getTime(),
     });
     // Day before archive — still active
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-09'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-09T00:00'))).toBe(true);
     // On archive date — no longer active
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-10'))).toBe(false);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-10T00:00'))).toBe(false);
     // After archive date
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-15'))).toBe(false);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-15T00:00'))).toBe(false);
   });
 
   test('alternate_days — true on even-day-offset, false on odd', () => {
@@ -170,13 +178,13 @@ describe('isHabitActiveOnDate()', () => {
     });
 
     // Day 0 (start date itself) — even offset → active
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-01'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-01T00:00'))).toBe(true);
     // Day 1 — odd offset → inactive
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-02'))).toBe(false);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-02T00:00'))).toBe(false);
     // Day 2 — even → active
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-03'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-03T00:00'))).toBe(true);
     // Day 3 — odd → inactive
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-04'))).toBe(false);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-04T00:00'))).toBe(false);
   });
 
   test('specific_days — only active on matching weekdays', () => {
@@ -188,17 +196,17 @@ describe('isHabitActiveOnDate()', () => {
     });
 
     // Monday 2026-06-01 → active
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-01'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-01T00:00'))).toBe(true);
     // Tuesday 2026-06-02 → inactive
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-02'))).toBe(false);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-02T00:00'))).toBe(false);
     // Wednesday 2026-06-03 → active
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-03'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-03T00:00'))).toBe(true);
     // Thursday 2026-06-04 → inactive
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-04'))).toBe(false);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-04T00:00'))).toBe(false);
     // Friday 2026-06-05 → active
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-05'))).toBe(true);
+    expect(isHabitActiveOnDate(habit, new Date('2026-06-05T00:00'))).toBe(true);
     // Saturday 2026-06-06 → inactive
-    expect(isHabitActiveOnDate(habit, new Date('2026-06-06'))).toBe(false);
+    expect(isHabitActiveOnDate(habit, new Date(2026, 5, 6))).toBe(false);
   });
 });
 
@@ -245,6 +253,32 @@ describe('calculateStreak()', () => {
     seedLog(daysAgo(2), makeCompletedLog(daysAgo(2)));
 
     expect(appActions.calculateStreak()).toBe(0);
+  });
+
+  test('counts today once every habit is done, and ignores today while in progress', () => {
+    seedLog(daysAgo(1), makeCompletedLog(daysAgo(1)));
+    const today = makePartialLog(daysAgo(0), ['h1'], ['h2']);
+    seedLog(daysAgo(0), today);
+    appActions.loadTodayLog();
+    expect(appActions.calculateStreak()).toBe(1);
+
+    appActions.toggleHabit('h2');
+    expect(appActions.calculateStreak()).toBe(2);
+  });
+
+  test('streak$ updates when the last habit of the day is toggled', () => {
+    seedLog(daysAgo(0), makePartialLog(daysAgo(0), [], ['h1']));
+    appActions.loadTodayLog();
+    const seen: number[] = [];
+    const stop = streak$.onChange(({ value }) => seen.push(value));
+    expect(streak$.get()).toBe(0);
+
+    appActions.toggleHabit('h1');
+    expect(streak$.get()).toBe(1);
+    appActions.toggleHabit('h1');
+    expect(streak$.get()).toBe(0);
+    expect(seen).toEqual([1, 0]);
+    stop();
   });
 });
 
@@ -430,5 +464,181 @@ describe('addSavingTransaction()', () => {
 
     const celebration = vaultCelebration$.get();
     expect(celebration).toBeNull();
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// updateHabit()
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('updateHabit()', () => {
+  const otherDay = (new Date().getDay() + 3) % 7;
+
+  test('ignores an empty title instead of making the habit disappear', () => {
+    habitTemplates$.set([makeHabit({ id: 'h1', title: 'READ' })]);
+    appActions.updateHabit('h1', { title: '   ' });
+    expect(habitTemplates$.get()[0].title).toBe('READ');
+  });
+
+  test('can clear the category', () => {
+    habitTemplates$.set([makeHabit({ id: 'h1', category: 'WORK', categoryColor: '#FFF' })]);
+    appActions.updateHabit('h1', { category: undefined, categoryColor: undefined });
+    expect(habitTemplates$.get()[0].category).toBeUndefined();
+    expect(habitTemplates$.get()[0].categoryColor).toBeUndefined();
+  });
+
+  test("adds the habit to today's log when its new schedule includes today", () => {
+    habitTemplates$.set([
+      makeHabit({ id: 'h1', scheduleType: 'specific_days', specificDays: [otherDay] }),
+    ]);
+    appActions.generateDailyLogIfMissing();
+    expect(todayLog$.get()!.entries).toHaveLength(0);
+
+    appActions.updateHabit('h1', { scheduleType: 'daily' });
+    expect(todayLog$.get()!.entries.map((e) => e.habitId)).toEqual(['h1']);
+    expect(JSON.parse(mockStorage.get(`log:${daysAgo(0)}`)!).entries).toHaveLength(1);
+  });
+
+  test("drops an unfinished habit from today's log when it is no longer scheduled today", () => {
+    habitTemplates$.set([makeHabit({ id: 'h1' }), makeHabit({ id: 'h2' })]);
+    appActions.generateDailyLogIfMissing();
+    appActions.toggleHabit('h2');
+
+    const elsewhere = { scheduleType: 'specific_days' as const, specificDays: [otherDay] };
+    appActions.updateHabit('h1', elsewhere);
+    appActions.updateHabit('h2', elsewhere);
+    // h2 was already completed today, so its record is kept
+    expect(todayLog$.get()!.entries.map((e) => e.habitId)).toEqual(['h2']);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Goal and project editing
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('updateVaultGoal() / updateProject()', () => {
+  test('a goal keeps its name and target when given blank or non-positive values', () => {
+    vaultState$.set([{ id: 'v1', title: 'BIKE', target: 100, saved: 0, transactions: [] }]);
+    appActions.updateVaultGoal('v1', { title: ' ', target: 0 });
+    expect(vaultState$.get()[0]).toMatchObject({ title: 'BIKE', target: 100 });
+  });
+
+  test('a project keeps its name when blank and falls back to GENERAL for a blank category', () => {
+    blueprintState$.set([{ id: 'p1', title: 'APP', category: 'WORK', neglected: false }]);
+    appActions.updateProject('p1', { title: ' ', category: ' ' });
+    expect(blueprintState$.get()[0]).toMatchObject({ title: 'APP', category: 'GENERAL' });
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// generateInsights()
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('generateInsights()', () => {
+  const onFire = () => appActions.generateInsights().find((i) => i.title === 'ON FIRE');
+
+  test("a habit's streak continues across days it was not scheduled", () => {
+    habitTemplates$.set([makeHabit({ id: 'alt', title: 'RUN', scheduleType: 'alternate_days' })]);
+    for (let i = 1; i <= 6; i++) {
+      seedLog(daysAgo(i), makeCompletedLog(daysAgo(i), i % 2 ? ['alt'] : ['other']));
+    }
+    expect(onFire()?.description).toContain('3-day streak');
+  });
+
+  test('does not warn about deleted habits', () => {
+    habitTemplates$.set([makeHabit({ id: 'gone', archivedAt: Date.now() })]);
+    seedLog(daysAgo(8), makeCompletedLog(daysAgo(8), ['gone']));
+    seedLog(daysAgo(1), makePartialLog(daysAgo(1), [], ['gone']));
+    expect(appActions.generateInsights().some((i) => i.title === 'DECLINING')).toBe(false);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Notifications
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('notifications', () => {
+  const mocked = jest.mocked(notifications);
+  const off = {
+    morningReminder: { enabled: false, hour: 7, minute: 0 },
+    eveningRecap: { enabled: false, hour: 20, minute: 0 },
+    streakAlert: { enabled: false },
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    notificationState$.set(structuredClone(off));
+  });
+
+  test('rapid changes never leave the same reminder scheduled twice', async () => {
+    let pending = 0;
+    const tick = () => new Promise<void>((r) => setTimeout(r, 1));
+    mocked.cancelAllScheduled.mockImplementation(async () => {
+      await tick();
+      pending = 0;
+    });
+    mocked.scheduleMorningReminder.mockImplementation(async () => {
+      await tick();
+      pending++;
+    });
+
+    await Promise.all(
+      [1, 2, 3].map((hour) =>
+        appActions.updateNotificationSettings({
+          morningReminder: { enabled: true, hour, minute: 0 },
+        }),
+      ),
+    );
+    expect(pending).toBe(1);
+    expect(mocked.scheduleMorningReminder).toHaveBeenLastCalledWith(3, 0);
+  });
+
+  test('a scheduling failure does not trap the user in onboarding', async () => {
+    mocked.scheduleMorningReminder.mockRejectedValueOnce(new Error('denied'));
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    authState$.status.set('onboarding');
+    await appActions.completeOnboardingV2({
+      username: 'A',
+      avatarEmoji: '🦊',
+      currencyCode: 'USD',
+      selectedHabits: [],
+      customHabits: [{ title: 'x', emoji: '✨' }],
+      theme: 'dark',
+      notificationsEnabled: true,
+      morningReminderHour: 7,
+      morningReminderMinute: 0,
+    });
+    expect(authState$.status.get()).toBe('authenticated');
+    expect(userState$.avatarEmoji.get()).toBe('🦊');
+  });
+
+  test("finishing every habit cancels tonight's streak alert", async () => {
+    notificationState$.streakAlert.enabled.set(true);
+    habitTemplates$.set([makeHabit({ id: 'h1' })]);
+    appActions.generateDailyLogIfMissing();
+
+    appActions.toggleHabit('h1');
+    await appActions.rescheduleNotifications();
+    expect(mocked.scheduleStreakAlert).toHaveBeenLastCalledWith(true);
+
+    appActions.toggleHabit('h1');
+    await appActions.rescheduleNotifications();
+    expect(mocked.scheduleStreakAlert).toHaveBeenLastCalledWith(false);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// migrateToLogSystem()
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('migrateToLogSystem()', () => {
+  test('migrated habits are visible immediately, without an app restart', () => {
+    mockStorage.set(
+      'habitsState',
+      JSON.stringify([makeHabit({ id: 'old', startDate: Date.now() - 2 * 86400000 })]),
+    );
+    migrateToLogSystem();
+    expect(habitTemplates$.get().map((h) => h.id)).toEqual(['old']);
+    expect(logIndex$.get()).toContain(daysAgo(1));
   });
 });

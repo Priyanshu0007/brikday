@@ -2,8 +2,8 @@
 
 **A high-performance, local-first personal productivity app with a neo-brutalist design language. Features habit tracking, financial goal management (Vault), side-project planning (Blueprint), and advanced analytics.**
 
-[![React Native](https://img.shields.io/badge/React_Native-0.86-blue?style=for-the-badge&logo=react)](https://reactnative.dev/)
-[![Expo](https://img.shields.io/badge/Expo-SDK_57-black?style=for-the-badge&logo=expo)](https://expo.dev)
+[![React Native](https://img.shields.io/badge/React_Native-0.88-blue?style=for-the-badge&logo=react)](https://reactnative.dev/)
+[![Expo](https://img.shields.io/badge/Expo-SDK_58-black?style=for-the-badge&logo=expo)](https://expo.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![MMKV](https://img.shields.io/badge/Database-MMKV_v4-007acc?style=for-the-badge&logo=sqlite&logoColor=white)](https://github.com/mrousavy/react-native-mmkv)
 
@@ -69,8 +69,8 @@
 
 | Technology | Version | Role |
 |------------|---------|------|
-| [Expo](https://expo.dev/) | `SDK 57` | Universal React framework (Managed → CNG prebuild) |
-| [React Native](https://reactnative.dev) | `0.86` | Mobile UI Library |
+| [Expo](https://expo.dev/) | `SDK 58` | Universal React framework (Managed → CNG prebuild) |
+| [React Native](https://reactnative.dev) | `0.88` | Mobile UI Library |
 | TypeScript | `6.x` | Strict typing and schema integrity |
 
 ### Styling & Animations

@@ -62,6 +62,8 @@ export function HabitPickerSlide({
       style={styles.habitPickerScroll}
       contentContainerStyle={styles.habitPickerContent}
       showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
     >
       <Typography variant="h2" style={styles.slideTitle}>
         PICK YOUR HABITS
@@ -72,7 +74,10 @@ export function HabitPickerSlide({
 
       {/* Counter Badge */}
       <View style={[styles.habitCounterContainer, isReady && styles.habitCounterReady]}>
-        <Typography variant="mono" style={{ fontSize: 12, fontWeight: 'bold' }}>
+        <Typography variant="mono" style={[
+            { fontSize: 12, fontWeight: 'bold' },
+            isReady && { color: theme.colors.onAccent },
+          ]}>
           {totalSelected}/3 SELECTED {isReady ? '✓' : ''}
         </Typography>
       </View>
@@ -99,11 +104,18 @@ export function HabitPickerSlide({
                   ]}
                 >
                   <Typography style={styles.habitChipEmoji}>{habit.emoji}</Typography>
-                  <Typography variant="mono" style={styles.habitChipTitle}>
+                  <Typography
+                    variant="mono"
+                    style={[styles.habitChipTitle, isSelected && { color: theme.colors.onAccent }]}
+                  >
                     {habit.title}
                   </Typography>
                   {isSelected && (
-                    <Typography style={styles.habitChipCheck}>✓</Typography>
+                    <Typography
+                      style={[styles.habitChipCheck, { color: theme.colors.onAccent }]}
+                    >
+                      ✓
+                    </Typography>
                   )}
                 </Pressable>
               );
@@ -169,10 +181,13 @@ export function HabitPickerSlide({
               style={styles.addedCustomChip}
             >
               <Typography style={styles.habitChipEmoji}>{habit.emoji}</Typography>
-              <Typography variant="mono" style={styles.habitChipTitle}>
+              <Typography
+                variant="mono"
+                style={[styles.habitChipTitle, { color: theme.colors.onAccent }]}
+              >
                 {habit.title.toUpperCase()}
               </Typography>
-              <Typography style={[styles.habitChipCheck, { color: theme.colors.danger }]}>
+              <Typography style={[styles.habitChipCheck, { color: theme.colors.onAccent }]}>
                 ✕
               </Typography>
             </Pressable>

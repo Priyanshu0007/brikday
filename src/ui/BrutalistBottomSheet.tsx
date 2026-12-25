@@ -2,7 +2,7 @@
 'use no memo';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import React, { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { View, type ScrollViewInstance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { Typography } from './Typography';
@@ -12,9 +12,12 @@ interface BrutalistBottomSheetProps {
   onClose: () => void;
   title: string;
   children: React.ReactNode;
-  /** Enable native scroll handling for long content. Uses fractional detents instead of 'auto'. */
-  scrollable?: boolean;
-  /** Sticky footer content pinned to the bottom of the sheet (only used with scrollable). */
+  /**
+   * Ref of the ScrollView rendered in `children`. Enables native scroll handling for long
+   * content and uses a fractional detent instead of 'auto'.
+   */
+  scrollableRef?: React.RefObject<ScrollViewInstance | null>;
+  /** Sticky footer content pinned to the bottom of the sheet (only used with scrollableRef). */
   footer?: React.ReactNode;
 }
 
@@ -23,12 +26,13 @@ export function BrutalistBottomSheet({
   onClose,
   title,
   children,
-  scrollable = false,
+  scrollableRef,
   footer,
 }: BrutalistBottomSheetProps) {
   const sheetRef = useRef<TrueSheet>(null);
   const isPresented = useRef(false);
   const { theme } = useUnistyles();
+  const scrollable = scrollableRef !== undefined;
 
   useEffect(() => {
     if (visible) {
@@ -40,7 +44,7 @@ export function BrutalistBottomSheet({
     }
   }, [visible]);
 
-  // 'auto' detent is not supported with scrollable — use fractional detents
+  // Long scrollable content gets a fixed fractional detent, everything else hugs its content
   const detents: any[] = scrollable ? [0.9] : ['auto'];
 
   const headerElement = (
@@ -52,8 +56,8 @@ export function BrutalistBottomSheet({
   );
 
   const footerElement = footer ? (
-    <GestureHandlerRootView style={stylesheet.footerContainer}>
-      {footer}
+    <GestureHandlerRootView>
+      <View style={stylesheet.footerContainer}>{footer}</View>
     </GestureHandlerRootView>
   ) : undefined;
 
@@ -61,7 +65,8 @@ export function BrutalistBottomSheet({
     <TrueSheet
       ref={sheetRef}
       detents={detents}
-      scrollable={scrollable}
+      scrollableRef={scrollableRef}
+      style={scrollable ? stylesheet.fill : undefined}
       onDidDismiss={() => {
         isPresented.current = false;
         onClose();
@@ -71,6 +76,9 @@ export function BrutalistBottomSheet({
       grabber={false}
       header={scrollable ? headerElement : undefined}
       footer={scrollable ? footerElement : undefined}
+      footerStyle={stylesheet.footer}
+      // Float the footer so it stays reachable above the keyboard
+      footerOptions={{ position: 'absolute' }}
     >
       {scrollable ? (
         <GestureHandlerRootView style={stylesheet.scrollableContent}>
@@ -102,21 +110,27 @@ const stylesheet = StyleSheet.create((theme) => ({
   content: {
     paddingBottom: 0,
   },
-  scrollableContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+  fill: {
+    flex: 1,
   },
-  footerContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 16,
-    borderTopWidth: 2,
-    borderColor: theme.colors.border,
+  footer: {
     backgroundColor: theme.colors.paper,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
     elevation: 8,
+  },
+  scrollableContent: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  footerContainer: {
+    borderTopWidth: 2,
+    borderColor: theme.colors.border,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
   },
 }));

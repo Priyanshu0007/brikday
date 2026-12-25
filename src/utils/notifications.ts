@@ -49,18 +49,28 @@ export async function scheduleEveningRecap(hour: number, minute: number) {
   });
 }
 
-export async function scheduleStreakAlert() {
+const STREAK_ALERT_DAYS = 7;
+
+/**
+ * Schedules the 21:30 alert for the coming week. A repeating trigger cannot leave out a single
+ * day, so each day is scheduled separately and today is skipped once every habit is done.
+ * The week is renewed whenever the app opens.
+ */
+export async function scheduleStreakAlert(skipToday: boolean) {
   if (Platform.OS === 'web') return;
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: '🔥 Streak at risk!',
-      body: 'Your streak is at risk! Open Brikday to stay on track.',
-      sound: true,
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      hour: 21,
-      minute: 30, // Default time for streak alert
-    },
-  });
+  const now = new Date();
+
+  for (let day = skipToday ? 1 : 0; day < STREAK_ALERT_DAYS; day++) {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, 21, 30);
+    if (date <= now) continue;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: '🔥 Streak at risk!',
+        body: 'Your streak is at risk! Open Brikday to stay on track.',
+        sound: true,
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date },
+    });
+  }
 }

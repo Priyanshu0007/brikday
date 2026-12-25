@@ -45,7 +45,7 @@ export function BrutalistCard({
     return {
       backgroundColor: withTiming(activeBgColor, { duration: 200 }),
     };
-  }, [activeBgColor]);
+  });
 
   const handlePress = () => {
     if (!onPress) return;

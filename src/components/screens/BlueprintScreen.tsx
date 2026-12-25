@@ -8,7 +8,7 @@ import { Typography } from '@/ui/Typography';
 import { observer } from '@legendapp/state/react';
 import { router } from 'expo-router';
 import { PressableScale } from 'pressto';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
@@ -21,15 +21,17 @@ const MilestoneItem = ({ m, projectId, neglected, theme }: { m: Milestone; proje
       transform: [{ scale: withTiming(m.completed ? 1 : 0, { duration: 300 }) }],
       opacity: withTiming(m.completed ? 1 : 0, { duration: 300 }),
     }),
-    [m.completed],
   );
 
   const animatedTextOpacity = useAnimatedStyle(
     () => ({
       opacity: withTiming(m.completed ? 0.4 : 1, { duration: 300 }),
     }),
-    [m.completed],
   );
+
+  // The stored title is trimmed, so typing needs its own copy to allow spaces and an empty field
+  const [draftTitle, setDraftTitle] = useState(m.title);
+  const titleBeforeEdit = useRef(m.title);
 
   return (
     <View style={stylesheet.milestoneItemContainer}>
@@ -47,8 +49,19 @@ const MilestoneItem = ({ m, projectId, neglected, theme }: { m: Milestone; proje
 
       <Animated.View style={[{ flex: 1 }, animatedTextOpacity]}>
         <TextInput
-          value={m.title}
-          onChangeText={(text) => appActions.editMilestone(projectId, m.id, text)}
+          value={draftTitle}
+          onChangeText={(text) => {
+            setDraftTitle(text);
+            appActions.editMilestone(projectId, m.id, text);
+          }}
+          onFocus={() => {
+            titleBeforeEdit.current = m.title;
+          }}
+          onBlur={() => {
+            const finalTitle = draftTitle.trim() || titleBeforeEdit.current;
+            setDraftTitle(finalTitle);
+            appActions.editMilestone(projectId, m.id, finalTitle);
+          }}
           style={[
             stylesheet.milestoneInput,
             m.completed && { textDecorationLine: 'line-through' },
@@ -66,7 +79,7 @@ const MilestoneItem = ({ m, projectId, neglected, theme }: { m: Milestone; proje
         }}
         style={stylesheet.deleteMilestoneButton}
       >
-        <Typography variant="mono" style={{ color: theme.colors.danger, fontSize: 14 }}>
+        <Typography variant="mono" style={{ color: neglected ? '#FFFFFF' : theme.colors.danger, fontSize: 14 }}>
           ✕
         </Typography>
       </PressableScale>
@@ -101,7 +114,7 @@ const ProjectCard = observer(({ projectId, theme }: { projectId: string; theme: 
     return {
       width: withTiming(`${progressPercent * 100}%`, { duration: 500 }),
     };
-  }, [progressPercent]);
+  });
 
   return (
     <BrutalistCard
@@ -147,7 +160,10 @@ const ProjectCard = observer(({ projectId, theme }: { projectId: string; theme: 
               ]}
             />
           </View>
-          <Typography variant="mono" style={stylesheet.progressText}>
+          <Typography
+            variant="mono"
+            style={[stylesheet.progressText, neglected && { color: '#FFFFFF' }]}
+          >
             {completedCount}/{totalCount} MILESTONES SECURED
           </Typography>
 
@@ -209,7 +225,12 @@ export const BlueprintScreen = observer(function BlueprintScreen() {
   const neglectedProjects = projects.filter((p) => p.neglected);
 
   return (
-    <ScrollView style={stylesheet.container} contentContainerStyle={stylesheet.scrollContent}>
+    <ScrollView
+      style={stylesheet.container}
+      contentContainerStyle={stylesheet.scrollContent}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
       {/* Title */}
       <View style={stylesheet.header}>
         <Typography variant="h2" uppercase>
@@ -247,7 +268,7 @@ export const BlueprintScreen = observer(function BlueprintScreen() {
           {/* Column 2: Operational */}
           <View style={stylesheet.column}>
             <View style={[stylesheet.columnHeader, { backgroundColor: theme.colors.success }]}>
-              <Typography variant="bodyBold" color={theme.colors.background} uppercase>
+              <Typography variant="bodyBold" color={theme.colors.onAccent} uppercase>
                 ACTIVE PROJECTS ({activeProjects.length})
               </Typography>
             </View>

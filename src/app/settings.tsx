@@ -1,6 +1,6 @@
 import { SettingsScreen } from '@/components/screens/SettingsScreen';
 import { Typography } from '@/ui/Typography';
-import { router } from 'expo-router';
+import { goBack } from '@/utils/navigation';
 import { PressableScale } from 'pressto';
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,7 +15,7 @@ export default function SettingsRoute() {
       <View style={styles.backHeader}>
         {/* @ts-ignore */}
         <PressableScale
-          onPress={() => router.back()}
+          onPress={() => goBack()}
           style={[
             styles.backButton,
             { backgroundColor: theme.colors.paper, borderColor: theme.colors.border },

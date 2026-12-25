@@ -16,11 +16,8 @@ export const VaultScreen = observer(function VaultScreen() {
   const celebration = vaultCelebration$.get();
 
   // Stable ID array — only recomputes when goals are added/removed, NOT on saved changes
-  const goalIds = React.useMemo(
-    () => goals.map((g) => g.id),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goals.length],
-  );
+  const goalIdsKey = goals.map((g) => g.id).join('|');
+  const goalIds = React.useMemo(() => goalIdsKey.split('|'), [goalIdsKey]);
 
   const handleGoalPress = React.useCallback((goalId: string) => {
     router.push(`/vault/${goalId}`);

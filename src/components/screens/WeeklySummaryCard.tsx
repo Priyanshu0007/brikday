@@ -51,7 +51,7 @@ export const WeeklySummaryCard = observer(({ weekAnchorDate }: Props) => {
           BEST DAY: {summary.bestDay}
         </Typography>
         <Typography variant="bodyBold" style={styles.highlightText}>
-          STREAK: {streak} DAYS 🔥
+          STREAK: {streak} {streak === 1 ? 'DAY' : 'DAYS'} 🔥
         </Typography>
       </View>
 
@@ -88,7 +88,7 @@ const styles = StyleSheet.create((theme) => ({
   card: {
     backgroundColor: theme.colors.paper,
     borderWidth: 4,
-    borderColor: '#000000',
+    borderColor: theme.colors.border,
     padding: 24,
     width: 380, // Fixed width for screenshot consistency
   },
@@ -104,7 +104,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   divider: {
     height: 4,
-    backgroundColor: '#000000',
+    backgroundColor: theme.colors.border,
     marginVertical: 16,
   },
   mainStats: {

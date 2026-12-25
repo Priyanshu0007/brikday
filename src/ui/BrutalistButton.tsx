@@ -3,6 +3,7 @@ import { View, ViewStyle, StyleProp, ActivityIndicator } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { createAnimatedPressable } from 'pressto';
 import { triggerHaptic, HapticFeedbackType } from './haptics';
+import { getReadableTextColor } from '@/utils/color';
 import { Typography } from './Typography';
 
 const PressableBrutalist = createAnimatedPressable((progress) => {
@@ -38,7 +39,7 @@ export function BrutalistButton({
   const { theme } = useUnistyles();
 
   const finalBackgroundColor = backgroundColor || theme.colors.warning;
-  const finalTextColor = textColor || theme.colors.text;
+  const finalTextColor = textColor || getReadableTextColor(finalBackgroundColor);
 
   const handlePress = () => {
     if (disabled || loading) return;

@@ -11,6 +11,7 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { vaultState$, userState$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
+import { projectSavings } from '@/utils/savings';
 import { Typography } from '@/ui/Typography';
 import { stylesheet } from './styles';
 
@@ -71,7 +72,7 @@ const CustomSlider = ({
       translateX.value = percentage * (trackWidth - thumbSize);
     }
      
-  }, [value, min, max, trackWidth, translateX, isDragging.value]);
+  }, [value, min, max, trackWidth, translateX, isDragging]);
 
   const updateInternalValue = (pos: number) => {
     const percentage = Math.max(0, Math.min(1, pos / (trackWidth - thumbSize)));
@@ -141,49 +142,14 @@ export const VaultSimulator = observer(({ goalId }: VaultSimulatorProps) => {
 
   const saved = goal$?.saved?.get() ?? 0;
   const target = goal$?.target?.get() ?? 0;
-  const remaining = Math.max(0, target - saved);
 
-  const calculatedMath = useMemo(() => {
-    if (remaining === 0) return { weeks: 0, date: new Date(), chartData: [] };
-    if (weeklySavings === 0) return { weeks: Infinity, date: null, chartData: [] };
+  const { weeks, chartData } = useMemo(
+    () => projectSavings({ saved, target, weekly: weeklySavings, apr: interestRate }),
+    [saved, target, weeklySavings, interestRate],
+  );
 
-    let n = 0;
-    const r = interestRate / 100 / 52;
-
-    if (r === 0) {
-      n = remaining / weeklySavings;
-    } else {
-      const A = remaining;
-      const P = weeklySavings;
-      const numerator = Math.log((A * r) / P + 1);
-      const denominator = Math.log(1 + r);
-      n = numerator / denominator;
-    }
-
-    const weeks = Math.ceil(n);
-    const date = new Date();
-    date.setDate(date.getDate() + weeks * 7);
-
-    const chartBars = weeks === Infinity ? 12 : Math.min(12, weeks + 1);
-    const data = [];
-    const stepWeeks =
-      weeks === Infinity ? 4 : Math.max(1, Math.floor(weeks / Math.max(1, chartBars - 1)));
-
-    for (let i = 0; i < chartBars; i++) {
-      const currentWeeks = i * stepWeeks;
-      let fv = 0;
-      if (r === 0) {
-        fv = saved + weeklySavings * currentWeeks;
-      } else {
-        const compoundedSaved = saved * Math.pow(1 + r, currentWeeks);
-        const annuity = weeklySavings * ((Math.pow(1 + r, currentWeeks) - 1) / r);
-        fv = compoundedSaved + annuity;
-      }
-      data.push(Math.min(fv, target));
-    }
-
-    return { weeks, date, chartData: data };
-  }, [remaining, saved, target, weeklySavings, interestRate]);
+  const completionDate = weeks === Infinity ? null : new Date();
+  completionDate?.setDate(completionDate.getDate() + weeks * 7);
 
   const formatDate = (d: Date | null) => {
     if (!d) return 'NEVER';
@@ -200,10 +166,10 @@ export const VaultSimulator = observer(({ goalId }: VaultSimulatorProps) => {
       {/* Projection Display */}
       <View style={stylesheet.projectionContainer}>
         <Typography variant="mono" style={stylesheet.projectionDate}>
-          {formatDate(calculatedMath.date)}
+          {formatDate(completionDate)}
         </Typography>
         <Typography variant="bodyBold" style={stylesheet.projectionWeeks}>
-          IN {calculatedMath.weeks === Infinity ? '∞' : calculatedMath.weeks} WEEKS
+          IN {weeks === Infinity ? '∞' : weeks} WEEKS
         </Typography>
 
         {/* Dynamic Chart */}
@@ -213,7 +179,7 @@ export const VaultSimulator = observer(({ goalId }: VaultSimulatorProps) => {
             TARGET
           </Typography>
 
-          {calculatedMath.chartData.map((val, index) => {
+          {chartData.map((val, index) => {
             const heightPercent = target > 0 ? (val / target) * 100 : 0;
             const isFuture = val > saved;
             return <AnimatedBar key={index} heightPercent={heightPercent} isFuture={isFuture} />;

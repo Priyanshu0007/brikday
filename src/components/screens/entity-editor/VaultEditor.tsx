@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
+import { Alert, View, TouchableOpacity } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { observer } from '@legendapp/state/react';
 import { vaultState$, appActions, userState$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
+import { formatAmount, parseAmount } from '@/utils/number';
 import { useUnistyles } from 'react-native-unistyles';
 import { Typography } from '@/ui/Typography';
 import { BrutalistCard } from '@/ui/BrutalistCard';
@@ -43,10 +44,19 @@ export const VaultEditor = observer(() => {
   };
 
   const handleSave = () => {
-    const targetVal = parseFloat(target);
-    if (isAdding && !isNaN(targetVal)) {
+    const targetVal = parseAmount(target);
+    if (!title.trim()) {
+      Alert.alert('Name Needed', 'Please give this savings goal a name.');
+      return;
+    }
+    if (isNaN(targetVal) || targetVal <= 0) {
+      Alert.alert('Invalid Amount', 'Please enter a goal amount greater than zero.');
+      return;
+    }
+
+    if (isAdding) {
       appActions.addVaultGoal(title, targetVal);
-    } else if (editingId && !isNaN(targetVal)) {
+    } else if (editingId) {
       appActions.updateVaultGoal(editingId, { title, target: targetVal });
     }
     setEditingId(null);
@@ -101,7 +111,7 @@ export const VaultEditor = observer(() => {
                 <Typography variant="bodyBold">{goal.title}</Typography>
                 <Typography variant="caption" style={{ color: theme.colors.textMuted }}>
                   TARGET: {currencySymbol}
-                  {goal.target.toLocaleString()}
+                  {formatAmount(goal.target)}
                 </Typography>
               </View>
             </View>

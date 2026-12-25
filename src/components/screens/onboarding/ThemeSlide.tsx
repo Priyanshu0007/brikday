@@ -53,7 +53,7 @@ export function ThemeSlide({ activeIndex, selectedTheme, onThemeChange }: ThemeS
             </Typography>
             {selectedTheme === 'light' && (
               <View style={[styles.themeCheckBadge, { borderColor: Colors.light.border }]}>
-                <Typography variant="bodyBold" style={{ fontSize: 14 }}>✓</Typography>
+                <Typography variant="bodyBold" style={{ fontSize: 14 }} color={Colors.light.onAccent}>✓</Typography>
               </View>
             )}
           </View>

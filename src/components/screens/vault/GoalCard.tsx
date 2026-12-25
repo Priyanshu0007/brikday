@@ -4,6 +4,7 @@ import { observer } from '@legendapp/state/react';
 import { useUnistyles } from 'react-native-unistyles';
 import { vaultState$, userState$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
+import { formatAmount } from '@/utils/number';
 import { Typography } from '@/ui/Typography';
 import { BrutalistCard } from '@/ui/BrutalistCard';
 
@@ -41,9 +42,9 @@ export const GoalCard = observer(
 
           <Typography variant="caption" style={stylesheet.savedCaption}>
             <Text style={{ fontFamily: theme.fonts.body }}>{currencySymbol}</Text>
-            {saved.toLocaleString()} /{' '}
+            {formatAmount(saved)} /{' '}
             <Text style={{ fontFamily: theme.fonts.body }}>{currencySymbol}</Text>
-            {target.toLocaleString()} SAVED
+            {formatAmount(target)} SAVED
           </Typography>
 
           {/* Static Progress Bar */}

@@ -8,6 +8,7 @@ import ViewShot, { ViewShotRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { WeeklySummaryCard } from './WeeklySummaryCard';
 import { triggerHaptic } from '@/ui/haptics';
+import { StrikethroughText } from '@/ui/StrikethroughText';
 import { Typography } from '@/ui/Typography';
 import {
   getDayName,
@@ -17,6 +18,7 @@ import {
   getMonthShortName,
   getWeekDates,
   isSameDay,
+  shiftMonth,
   getYearGrid,
   YearGridCell,
 } from '@/utils/date';
@@ -24,11 +26,9 @@ import { observer } from '@legendapp/state/react';
 import { router } from 'expo-router';
 import { PressableScale } from 'pressto';
 import React, { useState, useRef } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-
-const AnimatedTypography = Animated.createAnimatedComponent(Typography);
 
 // Read-only habit item for the bottom sheet detail view
 const ReadOnlyHabitItem = ({ entry, dateStr }: { entry: DailyHabitEntry; dateStr: string }) => {
@@ -41,33 +41,11 @@ const ReadOnlyHabitItem = ({ entry, dateStr }: { entry: DailyHabitEntry; dateStr
 
   const { theme } = useUnistyles();
 
-  const textAnimatedStyle = useAnimatedStyle(
-    () => ({
-      color: withTiming(isCompleted ? '#000000' : isNeglected ? '#FFFFFF' : theme.colors.text, {
-        duration: 200,
-      }),
-      opacity: withTiming(isCompleted ? 0.75 : 1, { duration: 200 }),
-    }),
-    [isCompleted, isNeglected, theme.colors.text],
-  );
-
-  const strikeAnimatedStyle = useAnimatedStyle(
-    () => ({
-      width: withTiming(isCompleted ? '100%' : '0%', { duration: 300 }),
-      backgroundColor: withTiming(
-        isCompleted ? '#000000' : isNeglected ? '#FFFFFF' : theme.colors.text,
-        { duration: 200 },
-      ),
-    }),
-    [isCompleted, isNeglected, theme.colors.text],
-  );
-
   const tickAnimatedStyle = useAnimatedStyle(
     () => ({
       opacity: withTiming(isCompleted ? 1 : 0, { duration: 200 }),
       transform: [{ scale: withSpring(isCompleted ? 1 : 0.5) }],
     }),
-    [isCompleted],
   );
 
   return (
@@ -92,12 +70,12 @@ const ReadOnlyHabitItem = ({ entry, dateStr }: { entry: DailyHabitEntry; dateStr
           <Typography style={styles.emojiText}>{entry.emoji || '⚡'}</Typography>
         </View>
         <View style={styles.textContainer}>
-          <View style={{ alignSelf: 'flex-start' }}>
-            <AnimatedTypography variant="bodyBold" style={[textAnimatedStyle]}>
-              {title}
-            </AnimatedTypography>
-            <Animated.View style={[styles.customStrike, strikeAnimatedStyle]} />
-          </View>
+          <StrikethroughText
+            struck={isCompleted}
+            color={isCompleted ? '#000000' : isNeglected ? '#FFFFFF' : theme.colors.text}
+          >
+            {title}
+          </StrikethroughText>
           {isNeglected && (
             <Typography variant="caption" style={{ color: '#FFEEEE', marginTop: 2 }}>
               ✕ Missed
@@ -106,7 +84,15 @@ const ReadOnlyHabitItem = ({ entry, dateStr }: { entry: DailyHabitEntry; dateStr
           {note && (
             <Typography
               variant="caption"
-              style={{ color: theme.colors.textMuted, marginTop: 4, fontFamily: theme.fonts.mono }}
+              style={{
+                color: isCompleted
+                  ? theme.colors.onAccent
+                  : isNeglected
+                    ? '#FFFFFF'
+                    : theme.colors.textMuted,
+                marginTop: 4,
+                fontFamily: theme.fonts.mono,
+              }}
             >
               📝 {note}
             </Typography>
@@ -167,7 +153,7 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
   // Year cells
   const yearCells = React.useMemo(() => getYearGrid(yearAnchorDate.getFullYear()), [yearAnchorDate]);
 
-  const yearScrollRef = React.useRef<ScrollView>(null);
+  const yearScrollRef = React.useRef<ScrollViewInstance>(null);
 
   React.useEffect(() => {
     if (viewMode === 'year' && yearScrollRef.current) {
@@ -202,15 +188,11 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
   };
   const handlePrevMonth = () => {
     triggerHaptic('light');
-    const d = new Date(monthAnchorDate);
-    d.setMonth(d.getMonth() - 1);
-    setMonthAnchorDate(d);
+    setMonthAnchorDate(shiftMonth(monthAnchorDate, -1));
   };
   const handleNextMonth = () => {
     triggerHaptic('light');
-    const d = new Date(monthAnchorDate);
-    d.setMonth(d.getMonth() + 1);
-    setMonthAnchorDate(d);
+    setMonthAnchorDate(shiftMonth(monthAnchorDate, 1));
   };
   const handlePrevYear = () => {
     triggerHaptic('light');
@@ -275,25 +257,33 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
         <Typography variant="bodyBold" uppercase style={styles.chartTitle}>
           Insights
         </Typography>
-        {insights.map((insight, idx) => (
-          <BrutalistCard 
-            key={idx} 
-            style={styles.insightCard}
-            accentColor={insight.type === 'positive' ? theme.colors.success : insight.type === 'warning' ? theme.colors.warning : undefined}
-          >
-            <View style={styles.insightRow}>
-              <View style={styles.insightEmojiBox}>
-                <Typography style={styles.insightEmoji}>{insight.emoji}</Typography>
+        {insights.map((insight, idx) => {
+          const textColor = insight.type === 'neutral' ? undefined : theme.colors.onAccent;
+          return (
+            <BrutalistCard 
+              key={idx} 
+              style={styles.insightCard}
+              accentColor={insight.type === 'positive' ? theme.colors.success : insight.type === 'warning' ? theme.colors.warning : undefined}
+            >
+              <View style={styles.insightRow}>
+                <View style={styles.insightEmojiBox}>
+                  <Typography style={styles.insightEmoji}>{insight.emoji}</Typography>
+                </View>
+                <View style={styles.insightTextContent}>
+                  <Typography variant="bodyBold" color={textColor}>
+                    {insight.title}
+                  </Typography>
+                  <Typography
+                    variant="mono"
+                    style={[styles.insightDescription, textColor && { color: textColor }]}
+                  >
+                    {insight.description}
+                  </Typography>
+                </View>
               </View>
-              <View style={styles.insightTextContent}>
-                <Typography variant="bodyBold">{insight.title}</Typography>
-                <Typography variant="mono" style={styles.insightDescription}>
-                  {insight.description}
-                </Typography>
-              </View>
-            </View>
-          </BrutalistCard>
-        ))}
+            </BrutalistCard>
+          );
+        })}
       </View>
     );
   };
@@ -491,6 +481,7 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
               else if (rate > 0) cellBg = theme.colors.warning;
               else if (cell.date <= new Date()) cellBg = theme.colors.danger;
             }
+            const hasAccent = cell.isCurrentMonth && total > 0;
             return (
               <PressableScale
                 key={`${cell.dateString}-${idx}`}
@@ -506,7 +497,7 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
                 <Typography
                   variant="mono"
                   style={styles.calendarCellText}
-                  color={theme.colors.text}
+                  color={hasAccent ? theme.colors.onAccent : theme.colors.text}
                 >
                   {cell.dayNumber}
                 </Typography>
@@ -793,7 +784,7 @@ const styles = StyleSheet.create((theme) => ({
   switcherButtonActive: { backgroundColor: theme.colors.warning },
   switcherButtonSeparator: { borderLeftWidth: theme.borderWidth, borderColor: theme.colors.border },
   switcherText: { fontSize: 12, fontFamily: theme.fonts.heading, color: theme.colors.textMuted },
-  switcherTextActive: { color: theme.colors.text },
+  switcherTextActive: { color: theme.colors.onAccent },
   scrollView: { flex: 1, marginTop: 8 },
   scrollViewContent: { paddingBottom: 120 },
   viewSection: { marginBottom: 20 },
@@ -950,14 +941,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   emojiText: { fontSize: 14 },
   textContainer: { flex: 1, justifyContent: 'center' },
-  customStrike: {
-    position: 'absolute',
-    top: '50%',
-    left: 0,
-    height: 2,
-    backgroundColor: theme.colors.text,
-    marginTop: -1,
-  },
   emptyCard: { paddingVertical: 20, alignItems: 'center', justifyContent: 'center' },
   emptyText: { color: theme.colors.textMuted, fontSize: 12, textAlign: 'center' },
   yearScrollContent: { paddingBottom: 8, paddingHorizontal: 4 },

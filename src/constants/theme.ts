@@ -17,6 +17,7 @@ export const Colors = {
     success: '#4ADE80',
     warning: '#FBBF24',
     danger: '#EF4444',
+    onAccent: '#000000', // Text on success / warning / danger surfaces
   },
   dark: {
     background: '#090A0F', // Obsidian black
@@ -27,6 +28,7 @@ export const Colors = {
     success: '#0DF289', // High-voltage neon mint green
     warning: '#FFD000', // Bright vivid gold yellow
     danger: '#FF3366', // Electric neon rose red
+    onAccent: '#000000', // Text on success / warning / danger surfaces
   },
 } as const;
 

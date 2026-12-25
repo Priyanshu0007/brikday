@@ -48,7 +48,8 @@ export const isHabitActiveOnDate = (habit: HabitTemplate, date: Date): boolean =
 
   if (habit.scheduleType === 'alternate_days') {
     const msPerDay = 86400000;
-    const diffDays = Math.floor((targetTime - startTime) / msPerDay);
+    // Round, because days are 23 or 25 hours long when daylight saving changes
+    const diffDays = Math.round((targetTime - startTime) / msPerDay);
     return diffDays % 2 === 0;
   }
 
@@ -146,6 +147,13 @@ export const getMonthGrid = (anchorDate: Date): CalendarCell[] => {
   }
   return cells;
 };
+
+/**
+ * Returns the first day of the month `delta` months away. Starting from the 1st avoids
+ * skipping short months (Jan 31 + 1 month would otherwise land in March).
+ */
+export const shiftMonth = (date: Date, delta: number): Date =>
+  new Date(date.getFullYear(), date.getMonth() + delta, 1);
 
 /**
  * Information for a single cell in the year heatmap grid.

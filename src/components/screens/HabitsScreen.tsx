@@ -1,18 +1,20 @@
 import { VoxelTower } from '@/components/ui/VoxelTower';
-import { appActions, habitTemplates$, todayLog$ } from '@/state/store';
+import { appActions, habitTemplates$, today$, todayLog$ } from '@/state/store';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
 import { BrutalistButton } from '@/ui/BrutalistButton';
 import { BrutalistCard } from '@/ui/BrutalistCard';
 import { BrutalistInput } from '@/ui/BrutalistInput';
 import { ConfettiOverlay } from '@/ui/ConfettiOverlay';
+import { StrikethroughText } from '@/ui/StrikethroughText';
 import { Typography } from '@/ui/Typography';
-import { getDayName, getMonthShortName, isHabitActiveOnDate } from '@/utils/date';
+import { getDayName, getMonthShortName, isHabitActiveOnDate, parseLocalDateString } from '@/utils/date';
+import { AppTheme } from '@/unistyles';
 import { observer } from '@legendapp/state/react';
 import React from 'react';
 import { RefreshControl, ScrollView, FlatList, TouchableOpacity, View } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
+import Swipeable, { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 const PREDEFINED_CATEGORIES = [
   { name: 'HEALTH', emoji: '💪', color: '#4ADE80' },
@@ -30,6 +32,11 @@ const getCategoryDisplay = (name: string) => {
   return predefined ? `${predefined.emoji} ${name.toUpperCase()}` : name.toUpperCase();
 };
 
+const getNoteColor = (theme: AppTheme, isCompleted: boolean, isNeglected: boolean) => {
+  if (isCompleted) return theme.colors.onAccent;
+  return isNeglected ? '#FFFFFF' : theme.colors.textMuted;
+};
+
 const HabitItem = observer(
   ({
     habitId,
@@ -40,7 +47,7 @@ const HabitItem = observer(
     onComplete?: () => void;
     onAddNote?: (id: string) => void;
   }) => {
-    const swipeableRef = React.useRef<Swipeable>(null);
+    const swipeableRef = React.useRef<SwipeableMethods>(null);
     const entry = todayLog$.entries.find((e) => e.habitId.peek() === habitId);
     if (!entry) return null;
 
@@ -49,10 +56,13 @@ const HabitItem = observer(
     const isCompleted = entry.completed.get();
     const note = entry.note.get();
 
+    const date = today$.get();
+
     // neglected status only depends on yesterday, and is cleared when completed today
     const isNeglected = React.useMemo(
       () => appActions.isHabitNeglected(habitId) && !isCompleted,
-      [habitId, isCompleted],
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- `date` decides what "yesterday" is
+      [habitId, isCompleted, date],
     );
 
     const { theme } = useUnistyles();
@@ -78,32 +88,12 @@ const HabitItem = observer(
       );
     }, [habitId, onAddNote, theme]);
 
-    // Reanimated styles
-    const textAnimatedStyle = useAnimatedStyle(() => {
-      return {
-        color: withTiming(isCompleted ? '#000000' : isNeglected ? '#FFFFFF' : theme.colors.text, {
-          duration: 200,
-        }),
-        opacity: withTiming(isCompleted ? 0.75 : 1, { duration: 200 }),
-      };
-    }, [isCompleted, isNeglected, theme.colors.text]);
-
-    const strikeAnimatedStyle = useAnimatedStyle(() => {
-      return {
-        width: withTiming(isCompleted ? '100%' : '0%', { duration: 300 }),
-        backgroundColor: withTiming(
-          isCompleted ? '#000000' : isNeglected ? '#FFFFFF' : theme.colors.text,
-          { duration: 200 },
-        ),
-      };
-    }, [isCompleted, isNeglected, theme.colors.text]);
-
     const tickAnimatedStyle = useAnimatedStyle(() => {
       return {
         opacity: withTiming(isCompleted ? 1 : 0, { duration: 200 }),
         transform: [{ scale: withSpring(isCompleted ? 1 : 0.5) }],
       };
-    }, [isCompleted]);
+    });
 
     return (
       <Swipeable
@@ -141,18 +131,12 @@ const HabitItem = observer(
             </View>
 
             <View style={styles.textContainer}>
-              <View style={{ alignSelf: 'flex-start' }}>
-                <Animated.Text
-                  style={[
-                    styles.habitTitleText,
-                    textAnimatedStyle,
-                  ]}
-                >
-                  {title}
-                </Animated.Text>
-                {/* Custom Animated Strikethrough Line */}
-                <Animated.View style={[styles.customStrike, strikeAnimatedStyle]} />
-              </View>
+              <StrikethroughText
+                struck={isCompleted}
+                color={isCompleted ? '#000000' : isNeglected ? '#FFFFFF' : theme.colors.text}
+              >
+                {title}
+              </StrikethroughText>
 
               {isNeglected && (
                 <Typography variant="caption" style={{ color: '#FFD2D2', marginTop: 2 }}>
@@ -167,7 +151,10 @@ const HabitItem = observer(
                     onAddNote?.(habitId);
                   }}
                 >
-                  <Typography variant="caption" style={{ color: theme.colors.textMuted }}>
+                  <Typography
+                    variant="caption"
+                    style={{ color: getNoteColor(theme, isCompleted, isNeglected) }}
+                  >
                     📝 {note}
                   </Typography>
                 </TouchableOpacity>
@@ -188,15 +175,18 @@ export const HabitsScreen = observer(function HabitsScreen() {
   const [collapsedCategories, setCollapsedCategories] = React.useState<Record<string, boolean>>({});
   const log = todayLog$.get();
 
-  const rawTemplates = habitTemplates$.get();
-  const templates = React.useMemo(() => rawTemplates || [], [rawTemplates]);
-  const activeToday = React.useMemo(() => {
-    return templates.filter((t) => t && t.id && t.title && isHabitActiveOnDate(t, new Date()) && !t.archivedAt);
-  }, [templates]);
+  const today = parseLocalDateString(today$.get());
 
-  const groupedEntries = React.useMemo(() => {
+  // Legend State mutates arrays in place, so their reference never changes. Memoizing on `log` or
+  // `templates` would keep showing the old list after a habit is added, edited or deleted.
+  const templates = habitTemplates$.get() || [];
+  const activeToday = templates.filter(
+    (t) => t && t.id && t.title && isHabitActiveOnDate(t, today) && !t.archivedAt,
+  );
+
+  const groupedEntries = (() => {
     if (!log) return [];
-    
+
     const groups: Record<string, {
       category: string;
       color: string;
@@ -223,12 +213,9 @@ export const HabitsScreen = observer(function HabitsScreen() {
       if (b.category === 'UNCATEGORIZED') return -1;
       return a.category.localeCompare(b.category);
     });
-  }, [log, templates]);
+  })();
 
-  const todayStr = React.useMemo(() => {
-    const today = new Date();
-    return `${getDayName(today)} // ${getMonthShortName(today)} ${today.getDate()}`;
-  }, []);
+  const todayStr = `${getDayName(today)} // ${getMonthShortName(today)} ${today.getDate()}`;
 
   const handleOpenNoteSheet = React.useCallback((habitId: string) => {
     const log = todayLog$.get();
@@ -503,20 +490,6 @@ const styles = StyleSheet.create((theme) => ({
   textContainer: {
     flex: 1,
     justifyContent: 'center',
-  },
-  habitTitleText: {
-    fontFamily: theme.fonts.bodyBold,
-    fontSize: 15,
-    lineHeight: 20,
-    fontWeight: 'bold',
-  },
-  customStrike: {
-    position: 'absolute',
-    top: '50%',
-    left: 0,
-    height: 2,
-    backgroundColor: theme.colors.text,
-    marginTop: -1,
   },
   scrollContainer: {
     flexGrow: 1,

@@ -5,12 +5,12 @@
 
 ---
 
-## ⚠️ Critical: Expo SDK 57
+## ⚠️ Critical: Expo SDK 58
 
-This project runs **Expo SDK 57** with **React Native 0.86** and **React 19**.
+This project runs **Expo SDK 58** with **React Native 0.88** and **React 19**.
 
 **Always read the versioned docs before writing any code:**
-<https://docs.expo.dev/versions/v57.0.0/>
+<https://docs.expo.dev/versions/v58.0.0/>
 
 Do **NOT** reference Expo SDK 51/52/53 patterns — many APIs have changed.
 
@@ -20,15 +20,15 @@ Do **NOT** reference Expo SDK 51/52/53 patterns — many APIs have changed.
 
 | Layer            | Technology                                                            |
 | ---------------- | --------------------------------------------------------------------- |
-| Framework        | Expo SDK 57 (Managed → CNG prebuild)                                  |
+| Framework        | Expo SDK 58 (Managed → CNG prebuild)                                  |
 | Language         | TypeScript 6 (strict mode)                                            |
-| Navigation       | `expo-router` v57 (file-based routing)                                |
+| Navigation       | `expo-router` v58 (file-based routing)                                |
 | State Management | `@legendapp/state` v3 (observables + `observer` HOC)                  |
 | Lists            | `@legendapp/list` v3 (optimized list rendering)                       |
 | Persistence      | `react-native-mmkv` v4 (via Legend State sync plugin + raw MMKV)      |
 | Styling          | `react-native-unistyles` v3 (themes, breakpoints, Babel plugin)       |
 | Animations       | `react-native-reanimated` v4                                          |
-| Gestures         | `react-native-gesture-handler` v2                                     |
+| Gestures         | `react-native-gesture-handler` v3                                     |
 | Pressables       | `pressto` (`PressableScale` + `createAnimatedPressable`)              |
 | Haptics          | `react-native-pulsar` (via `Presets.System.*`)                        |
 | Safe Areas       | `react-native-safe-area-context` v5                                   |
@@ -70,19 +70,21 @@ src/
 │   ├── BrutalistInput.tsx       # Neo-brutalist text input
 │   ├── BrutalistBottomSheet.tsx # Bottom sheet wrapper
 │   ├── Typography.tsx           # Text component (h1/h2/h3/body/bodyBold/mono/caption)
-│   └── haptics.ts               # Haptic feedback helper (wraps react-native-pulsar)
+│   ├── StrikethroughText.tsx    # Habit title with animated strike line
+│   ├── PagerView.tsx            # Swipeable pages (`.web.tsx` shows one page at a time)
+│   └── haptics.ts               # Haptic feedback helper (wraps react-native-pulsar; no-op on web)
 ├── state/                       # All state management
 │   ├── store.ts                 # Barrel re-export of all slices, types, and actions
 │   ├── types.ts                 # Shared TypeScript interfaces
 │   ├── actions.ts               # Centralized `appActions` object
 │   ├── plugin.ts                # MMKV persistence plugin for Legend State
+│   ├── seededList.ts            # Persisted list with sample data on first launch
 │   ├── migration.ts             # Data migration logic (version-gated)
 │   ├── devtool.ts               # Dev menu actions (reset storage, reset day)
 │   ├── slices/                  # Feature-based observable slices
 │   │   ├── authSlice.ts         # Auth/onboarding status
 │   │   ├── userSlice.ts         # User profile
 │   │   ├── uiSlice.ts           # Active tab, theme preference
-│   │   ├── statsSlice.ts        # Streaks
 │   │   ├── habitsSlice.ts       # Habit templates
 │   │   ├── dailyLogSlice.ts     # Day-isolated habit completion logs
 │   │   ├── vaultSlice.ts        # Financial goals
@@ -145,7 +147,9 @@ Configured in `tsconfig.json`:
 2. Add type to `src/state/types.ts`.
 3. Re-export from `src/state/store.ts`.
 4. Add mutations to `appActions` in `src/state/actions.ts`.
-5. If seed data is needed, add to `src/state/hardcoded-data/` and import in the slice.
+5. If seed data is needed, add it to `src/state/hardcoded-data/` and create the slice with
+   `createSeededList()` (`src/state/seededList.ts`). Do not pass seed items to `observable()`:
+   Legend State merges the saved array into them, so deleted items return on the next launch.
 
 ### Daily Logs (Hybrid Persistence)
 
@@ -374,7 +378,7 @@ bun expo install <package>      # Install Expo-compatible package version
 - ❌ Use `AsyncStorage` — use MMKV via Legend State plugin or raw `mmkvStorage`
 - ❌ Use generic/plain colors — use the curated palette from `theme.ts`
 - ❌ Skip haptic feedback on interactive elements
-- ❌ Reference outdated Expo SDK docs — always use the v57 versioned docs
+- ❌ Reference outdated Expo SDK docs — always use the v58 versioned docs
 
 ---
 

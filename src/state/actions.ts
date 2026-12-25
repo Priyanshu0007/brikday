@@ -1,7 +1,7 @@
 import { authState$ } from './slices/authSlice';
 import { userState$ } from './slices/userSlice';
 import { habitTemplates$ } from './slices/habitsSlice';
-import { todayLog$, logIndex$, mmkvStorage } from './slices/dailyLogSlice';
+import { today$, todayLog$, logIndex$, mmkvStorage, readLog } from './slices/dailyLogSlice';
 import { vaultState$, vaultCelebration$ } from './slices/vaultSlice';
 import { blueprintState$ } from './slices/blueprintSlice';
 import { notificationState$ } from './slices/notificationSlice';
@@ -20,6 +20,7 @@ import { OnboardingHabitOption } from './hardcoded-data/onboarding-habits';
 import { getLocalDateString, isHabitActiveOnDate, getWeekDates } from '@/utils/date';
 import {
   cancelAllScheduled,
+  requestNotificationPermissions,
   scheduleMorningReminder,
   scheduleEveningRecap,
   scheduleStreakAlert,
@@ -36,6 +37,53 @@ export interface OnboardingV2Config {
   morningReminderHour: number;
   morningReminderMinute: number;
 }
+
+// Reschedules run one after another; overlapping runs would schedule reminders twice
+let notificationQueue: Promise<void> = Promise.resolve();
+
+// Whether the pending streak alerts leave out tonight because everything is done
+let streakAlertSkipsToday = false;
+
+/** Writes the in-memory log for today to storage and keeps tonight's streak alert in sync. */
+const persistTodayLog = () => {
+  const log = todayLog$.get();
+  if (!log) return;
+  mmkvStorage.set(`log:${log.date}`, JSON.stringify(log));
+
+  if (
+    notificationState$.streakAlert.enabled.peek() &&
+    appActions.isAllCompletedToday() !== streakAlertSkipsToday
+  ) {
+    appActions.rescheduleNotifications();
+  }
+};
+
+/** Adds or removes a habit in today's log after its details or schedule changed. */
+const syncHabitWithTodayLog = (habit: HabitTemplate) => {
+  const log = todayLog$.get();
+  if (!log || log.date !== getLocalDateString()) return;
+
+  const entryIndex = log.entries.findIndex((e) => e.habitId === habit.id);
+  const isActive = isHabitActiveOnDate(habit, new Date());
+
+  if (entryIndex === -1) {
+    if (!isActive) return;
+    const newEntry: DailyHabitEntry = {
+      habitId: habit.id,
+      title: habit.title,
+      emoji: habit.emoji,
+      completed: false,
+      completedAt: undefined,
+    };
+    todayLog$.entries.push(newEntry);
+  } else if (!isActive && !log.entries[entryIndex].completed) {
+    todayLog$.entries.set(log.entries.filter((e) => e.habitId !== habit.id));
+  } else {
+    todayLog$.entries[entryIndex].title.set(habit.title);
+    todayLog$.entries[entryIndex].emoji.set(habit.emoji);
+  }
+  persistTodayLog();
+};
 
 export const appActions = {
   completeOnboarding() {
@@ -86,7 +134,6 @@ export const appActions = {
         hour: config.morningReminderHour,
         minute: config.morningReminderMinute,
       });
-      await this.rescheduleNotifications();
     }
 
     // 5. Transition to authenticated (skip login)
@@ -94,6 +141,12 @@ export const appActions = {
 
     // 6. Generate first daily log immediately
     this.generateDailyLogIfMissing();
+
+    // 7. Ask for permission last, so notifications can never block entering the app
+    if (config.notificationsEnabled) {
+      if (await requestNotificationPermissions()) await this.rescheduleNotifications();
+      else notificationState$.morningReminder.enabled.set(false);
+    }
   },
   updateAvatarEmoji(emoji: string) {
     userState$.avatarEmoji.set(emoji);
@@ -111,21 +164,21 @@ export const appActions = {
   },
   loadTodayLog() {
     const todayStr = getLocalDateString();
-    const existingStr = mmkvStorage.getString(`log:${todayStr}`);
+    const isNewDay = today$.peek() !== todayStr;
 
-    if (existingStr) {
-      todayLog$.set(JSON.parse(existingStr));
-    } else {
-      todayLog$.set(null);
+    todayLog$.set(readLog(todayStr));
+    today$.set(todayStr);
+
+    if (isNewDay && notificationState$.streakAlert.enabled.peek()) {
+      this.rescheduleNotifications();
     }
   },
   generateDailyLogIfMissing() {
     const todayStr = getLocalDateString();
     const logKey = `log:${todayStr}`;
-    const existingStr = mmkvStorage.getString(logKey);
+    const existing = readLog(todayStr);
 
-    if (existingStr) {
-      const existing: DailyLog = JSON.parse(existingStr);
+    if (existing) {
       todayLog$.set(existing);
     } else {
       const templates = habitTemplates$.get() || [];
@@ -165,8 +218,7 @@ export const appActions = {
         const completed = !currentLog.entries[entryIndex].completed;
         todayLog$.entries[entryIndex].completed.set(completed);
         todayLog$.entries[entryIndex].completedAt.set(completed ? Date.now() : undefined);
-
-        mmkvStorage.set(`log:${todayStr}`, JSON.stringify(todayLog$.get()));
+        persistTodayLog();
       }
     }
   },
@@ -187,7 +239,7 @@ export const appActions = {
       const entryIndex = currentLog.entries.findIndex((e) => e.habitId === habitId);
       if (entryIndex !== -1) {
         todayLog$.entries[entryIndex].note.set(note);
-        mmkvStorage.set(`log:${todayStr}`, JSON.stringify(todayLog$.get()));
+        persistTodayLog();
       }
     }
   },
@@ -203,7 +255,7 @@ export const appActions = {
     if (!title.trim()) return;
     const newHabit: HabitTemplate = {
       id: `h_${Date.now()}`,
-      title: title.toUpperCase(),
+      title: title.trim().toUpperCase(),
       emoji,
       category,
       categoryColor,
@@ -213,44 +265,22 @@ export const appActions = {
       createdAt: Date.now(),
     };
     habitTemplates$.push(newHabit);
-
-    const todayStr = getLocalDateString();
-    if (isHabitActiveOnDate(newHabit, new Date())) {
-      const currentLog = todayLog$.get();
-      if (currentLog && currentLog.date === todayStr) {
-        const newEntry: DailyHabitEntry = {
-          habitId: newHabit.id,
-          title: newHabit.title,
-          emoji: newHabit.emoji,
-          completed: false,
-          completedAt: undefined,
-        };
-        todayLog$.entries.push(newEntry);
-        mmkvStorage.set(`log:${todayStr}`, JSON.stringify(todayLog$.get()));
-      }
-    }
+    syncHabitWithTodayLog(newHabit);
   },
   updateHabit(id: string, updates: Partial<Omit<HabitTemplate, 'id'>>) {
     const habit = habitTemplates$.find((h) => h.id.get() === id);
     if (habit) {
-      if (updates.title !== undefined) habit.title.set(updates.title);
+      const title = updates.title?.trim().toUpperCase();
+      if (title) habit.title.set(title);
       if (updates.emoji !== undefined) habit.emoji.set(updates.emoji);
       if (updates.scheduleType !== undefined) habit.scheduleType.set(updates.scheduleType);
       if (updates.specificDays !== undefined) habit.specificDays.set(updates.specificDays);
       if (updates.startDate !== undefined) habit.startDate.set(updates.startDate);
-      if (updates.category !== undefined) habit.category.set(updates.category);
-      if (updates.categoryColor !== undefined) habit.categoryColor.set(updates.categoryColor);
+      // `undefined` is meaningful here: it removes the category
+      if ('category' in updates) habit.category.set(updates.category);
+      if ('categoryColor' in updates) habit.categoryColor.set(updates.categoryColor);
 
-      const todayStr = getLocalDateString();
-      const currentLog = todayLog$.get();
-      if (currentLog && currentLog.date === todayStr) {
-        const entryIndex = currentLog.entries.findIndex((e) => e.habitId === id);
-        if (entryIndex !== -1) {
-          if (updates.title !== undefined) todayLog$.entries[entryIndex].title.set(updates.title);
-          if (updates.emoji !== undefined) todayLog$.entries[entryIndex].emoji.set(updates.emoji);
-          mmkvStorage.set(`log:${todayStr}`, JSON.stringify(todayLog$.get()));
-        }
-      }
+      syncHabitWithTodayLog(habit.get());
     }
   },
   deleteHabit(id: string) {
@@ -266,7 +296,7 @@ export const appActions = {
       if (entryIndex !== -1) {
         const newEntries = currentLog.entries.filter((e) => e.habitId !== id);
         todayLog$.entries.set(newEntries);
-        mmkvStorage.set(`log:${todayStr}`, JSON.stringify(todayLog$.get()));
+        persistTodayLog();
       }
     }
   },
@@ -275,24 +305,22 @@ export const appActions = {
     date.setDate(date.getDate() - 1);
     const yesterdayStr = getLocalDateString(date);
 
-    const yesterdayLogStr = mmkvStorage.getString(`log:${yesterdayStr}`);
-    if (!yesterdayLogStr) return false;
-
-    const yesterdayLog: DailyLog = JSON.parse(yesterdayLogStr);
+    const yesterdayLog = readLog(yesterdayStr);
+    if (!yesterdayLog) return false;
     const entry = yesterdayLog.entries.find((e) => e.habitId === habitId);
     return entry ? !entry.completed : false;
   },
+  /** Consecutive fully completed days. Today counts once it is complete, but never breaks a streak. */
   calculateStreak(): number {
-    let streak = 0;
+    let streak = this.isAllCompletedToday() ? 1 : 0;
     let date = new Date();
     date.setDate(date.getDate() - 1);
 
     while (true) {
       const dateStr = getLocalDateString(date);
-      const logStr = mmkvStorage.getString(`log:${dateStr}`);
+      const log = readLog(dateStr);
 
-      if (!logStr) break;
-      const log: DailyLog = JSON.parse(logStr);
+      if (!log) break;
       if (log.entries.length === 0) break;
 
       const allCompleted = log.entries.every((e) => e.completed);
@@ -305,10 +333,8 @@ export const appActions = {
     return streak;
   },
   getDayStats(dateStr: string) {
-    const logStr = mmkvStorage.getString(`log:${dateStr}`);
-    if (!logStr) return { completed: 0, total: 0, rate: 0, entries: [] };
-
-    const log: DailyLog = JSON.parse(logStr);
+    const log = readLog(dateStr);
+    if (!log) return { completed: 0, total: 0, rate: 0, entries: [] };
     const completed = log.entries.filter((e) => e.completed).length;
     return {
       completed,
@@ -319,10 +345,8 @@ export const appActions = {
   },
   getHabitHistory(habitId: string, dateRange: string[]) {
     return dateRange.map((dateStr) => {
-      const logStr = mmkvStorage.getString(`log:${dateStr}`);
-      if (!logStr) return { date: dateStr, completed: false, isScheduled: false };
-
-      const log: DailyLog = JSON.parse(logStr);
+      const log = readLog(dateStr);
+      if (!log) return { date: dateStr, completed: false, isScheduled: false };
       const entry = log.entries.find((e) => e.habitId === habitId);
       return {
         date: dateStr,
@@ -366,7 +390,7 @@ export const appActions = {
     if (!title.trim() || target <= 0) return;
     const newGoal: VaultGoal = {
       id: `v_${Date.now()}`,
-      title: title.toUpperCase(),
+      title: title.trim().toUpperCase(),
       target,
       saved: 0,
       transactions: [],
@@ -376,8 +400,8 @@ export const appActions = {
   updateVaultGoal(id: string, updates: Partial<Omit<VaultGoal, 'id' | 'transactions' | 'saved'>>) {
     const goal = vaultState$.find((g) => g.id.get() === id);
     if (goal) {
-      if (updates.title !== undefined) goal.title.set(updates.title);
-      if (updates.target !== undefined) goal.target.set(updates.target);
+      if (updates.title?.trim()) goal.title.set(updates.title.trim());
+      if (updates.target !== undefined && updates.target > 0) goal.target.set(updates.target);
     }
   },
   deleteVaultGoal(id: string) {
@@ -391,8 +415,8 @@ export const appActions = {
     if (!title.trim()) return;
     const newProject: Project = {
       id: `p_${Date.now()}`,
-      title: title.toUpperCase(),
-      category: category.toUpperCase() || 'GENERAL',
+      title: title.trim().toUpperCase(),
+      category: category.trim().toUpperCase() || 'GENERAL',
       neglected,
       milestones: [],
     };
@@ -401,8 +425,10 @@ export const appActions = {
   updateProject(id: string, updates: Partial<Omit<Project, 'id' | 'neglected'>>) {
     const project = blueprintState$.find((p) => p.id.get() === id);
     if (project) {
-      if (updates.title !== undefined) project.title.set(updates.title);
-      if (updates.category !== undefined) project.category.set(updates.category);
+      if (updates.title?.trim()) project.title.set(updates.title.trim());
+      if (updates.category !== undefined) {
+        project.category.set(updates.category.trim() || 'GENERAL');
+      }
     }
   },
   deleteProject(id: string) {
@@ -473,8 +499,8 @@ export const appActions = {
     }
   },
   updateProfile(username: string, role: string) {
-    if (username.trim()) userState$.username.set(username);
-    if (role.trim()) userState$.role.set(role);
+    if (username.trim()) userState$.username.set(username.trim());
+    if (role.trim()) userState$.role.set(role.trim());
   },
   updateCurrency(code: string) {
     userState$.currencyCode.set(code);
@@ -497,28 +523,27 @@ export const appActions = {
     }
     await this.rescheduleNotifications();
   },
-  async rescheduleNotifications() {
-    await cancelAllScheduled();
+  rescheduleNotifications(): Promise<void> {
+    const run = async () => {
+      await cancelAllScheduled();
+      const { morningReminder, eveningRecap, streakAlert } = notificationState$.get();
 
-    const prefs = notificationState$.get();
+      if (morningReminder.enabled) {
+        await scheduleMorningReminder(morningReminder.hour, morningReminder.minute);
+      }
+      if (eveningRecap.enabled) {
+        await scheduleEveningRecap(eveningRecap.hour, eveningRecap.minute);
+      }
+      if (streakAlert.enabled) {
+        streakAlertSkipsToday = this.isAllCompletedToday();
+        await scheduleStreakAlert(streakAlertSkipsToday);
+      }
+    };
 
-    if (prefs.morningReminder.enabled) {
-      await scheduleMorningReminder(
-        prefs.morningReminder.hour,
-        prefs.morningReminder.minute
-      );
-    }
-
-    if (prefs.eveningRecap.enabled) {
-      await scheduleEveningRecap(
-        prefs.eveningRecap.hour,
-        prefs.eveningRecap.minute
-      );
-    }
-
-    if (prefs.streakAlert.enabled) {
-      await scheduleStreakAlert();
-    }
+    notificationQueue = notificationQueue
+      .then(run)
+      .catch((error) => console.warn('Failed to schedule notifications', error));
+    return notificationQueue;
   },
   getWeekSummary(weekAnchorDate: Date) {
     const cells = getWeekDates(weekAnchorDate);
@@ -601,9 +626,8 @@ export const appActions = {
     const habitStatsLastWeek: Record<string, { comp: number, sched: number }> = {};
 
     last30Days.forEach((dateStr, index) => {
-      const logStr = mmkvStorage.getString(`log:${dateStr}`);
-      if (!logStr) return;
-      const log: DailyLog = JSON.parse(logStr);
+      const log = readLog(dateStr);
+      if (!log) return;
       
       // parse local date string correctly to get day of week
       const [year, month, day] = dateStr.split('-').map(Number);
@@ -667,7 +691,11 @@ export const appActions = {
     }
     
     // 2. Declining
+    const activeHabitIds = new Set(
+      (habitTemplates$.get() || []).filter((t) => t && !t.archivedAt).map((t) => t.id),
+    );
     for (const [habitId, thisWeek] of Object.entries(habitStatsThisWeek)) {
+      if (!activeHabitIds.has(habitId)) continue;
       const lastWeek = habitStatsLastWeek[habitId];
       if (lastWeek && thisWeek.sched > 0 && lastWeek.sched > 0) {
         const thisRate = thisWeek.comp / thisWeek.sched;
@@ -716,20 +744,18 @@ export const appActions = {
       let streak = 0;
       
       const todayStr = last30Days[0];
-      const todayLogStr = mmkvStorage.getString(`log:${todayStr}`);
-      if (todayLogStr) {
-         const log: DailyLog = JSON.parse(todayLogStr);
-         const entry = log.entries.find(e => e.habitId === t.id);
+      const todayLog = readLog(todayStr);
+      if (todayLog) {
+         const entry = todayLog.entries.find(e => e.habitId === t.id);
          if (entry && entry.completed) streak++;
       }
       
       for (let i = 1; i < 30; i++) {
         const dStr = last30Days[i];
-        const logStr = mmkvStorage.getString(`log:${dStr}`);
-        if (!logStr) break;
-        const log: DailyLog = JSON.parse(logStr);
+        const log = readLog(dStr);
+        if (!log) break;
         const entry = log.entries.find(e => e.habitId === t.id);
-        if (!entry) break; 
+        if (!entry) continue; // Not scheduled that day
         
         if (entry.completed) {
           streak++;

@@ -5,8 +5,8 @@ import { observer } from '@legendapp/state/react';
 import React from 'react';
 import { View } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { habitTemplates$ } from '@/state/store';
-import { isHabitActiveOnDate } from '@/utils/date';
+import { habitTemplates$, today$ } from '@/state/store';
+import { isHabitActiveOnDate, parseLocalDateString } from '@/utils/date';
 
 interface StartDayPromptSheetProps {
   visible: boolean;
@@ -21,11 +21,11 @@ export const StartDayPromptSheet = observer(function StartDayPromptSheet({
 }: StartDayPromptSheetProps) {
   const { theme } = useUnistyles();
 
-  const templates = habitTemplates$.get();
-  const activeToday = React.useMemo(() => {
-    const list = templates || [];
-    return list.filter((t) => t && t.id && t.title && isHabitActiveOnDate(t, new Date()) && !t.archivedAt);
-  }, [templates]);
+  // Not memoized: Legend State mutates the array in place, so its reference never changes
+  const today = parseLocalDateString(today$.get());
+  const activeToday = (habitTemplates$.get() || []).filter(
+    (t) => t && t.id && t.title && isHabitActiveOnDate(t, today) && !t.archivedAt,
+  );
 
   return (
     <BrutalistBottomSheet visible={visible} onClose={onClose} title="NEW BUILD CYCLE">
@@ -181,6 +181,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: 4,
   },
   habitTextMore: {
+    color: theme.colors.onAccent,
     fontSize: 9,
     fontWeight: 'bold',
   },

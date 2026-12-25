@@ -31,7 +31,7 @@ export function LoginScreen() {
                 LOGIN
               </Typography>
               <Typography variant="mono" style={styles.subtitle}>
-                LOGIN TO BRICKDAY
+                LOGIN TO BRIKDAY
               </Typography>
             </View>
 

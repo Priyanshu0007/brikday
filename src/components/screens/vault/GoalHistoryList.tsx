@@ -4,6 +4,7 @@ import { observer } from '@legendapp/state/react';
 import { useUnistyles } from 'react-native-unistyles';
 import { vaultState$, SavingTransaction, userState$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
+import { formatAmount } from '@/utils/number';
 import { Typography } from '@/ui/Typography';
 import { stylesheet } from './styles';
 
@@ -36,7 +37,7 @@ export const GoalHistoryList = observer(({ goalId }: { goalId: string | null }) 
             <View style={stylesheet.txnHeader}>
               <Typography variant="bodyBold" style={stylesheet.txnAmount}>
                 +{currencySymbol}
-                {tx.amount.toLocaleString()}
+                {formatAmount(tx.amount)}
               </Typography>
               <Typography variant="mono" style={stylesheet.txnDate}>
                 {new Date(tx.date).toLocaleDateString(undefined, {

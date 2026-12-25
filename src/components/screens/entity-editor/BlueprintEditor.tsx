@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { View, TouchableOpacity } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/Swipeable';
+import { Alert, View, TouchableOpacity } from 'react-native';
+import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { observer } from '@legendapp/state/react';
 import { blueprintState$, appActions } from '@/state/store';
 import { useUnistyles } from 'react-native-unistyles';
@@ -39,6 +39,11 @@ export const BlueprintEditor = observer(() => {
   };
 
   const handleSave = () => {
+    if (!title.trim()) {
+      Alert.alert('Name Needed', 'Please give this project a name.');
+      return;
+    }
+
     if (isAdding) {
       appActions.addProject(title, category);
     } else if (editingId) {
