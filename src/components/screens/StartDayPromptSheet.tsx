@@ -40,7 +40,8 @@ export const StartDayPromptSheet = observer(function StartDayPromptSheet({
         </Typography>
 
         <Typography variant="body" style={styles.description}>
-          Ready to crush your goals today? Pull your latest habits and start tracking to keep your streak alive!
+          Ready to crush your goals today? Pull your latest habits and start tracking to keep your
+          streak alive!
         </Typography>
 
         {activeToday.length > 0 ? (
@@ -87,7 +88,7 @@ export const StartDayPromptSheet = observer(function StartDayPromptSheet({
 
           <BrutalistButton
             onPress={onClose}
-            backgroundColor={theme.colors.paper}
+            backgroundColor={theme.colors.control}
             style={styles.laterBtn}
           >
             LATER
@@ -113,12 +114,7 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
-    // solid shadow offset
-    shadowColor: theme.colors.border,
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 4,
+    boxShadow: theme.shadows.lg,
   },
   badgeEmoji: {
     fontSize: 28,
@@ -143,10 +139,8 @@ const styles = StyleSheet.create((theme) => ({
     marginBottom: 20,
   },
   previewTitle: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
+    fontSize: 12,
     marginBottom: 8,
-    fontWeight: 'bold',
   },
   previewGrid: {
     flexDirection: 'row',
@@ -154,39 +148,38 @@ const styles = StyleSheet.create((theme) => ({
     gap: 6,
   },
   habitBadge: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.paper,
-    borderWidth: 1,
+    backgroundColor: theme.colors.card,
+    borderWidth: 2,
     borderColor: theme.colors.border,
-    borderRadius: 6,
+    borderRadius: theme.borderRadius,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    maxWidth: '48%',
   },
   habitEmoji: {
     marginRight: 4,
   },
   habitText: {
-    fontSize: 10,
+    flexShrink: 1,
+    fontSize: 12,
   },
   habitBadgeMore: {
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: theme.colors.warning,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: theme.colors.border,
-    borderRadius: 6,
+    borderRadius: theme.borderRadius,
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
   habitTextMore: {
     color: theme.colors.onAccent,
-    fontSize: 9,
-    fontWeight: 'bold',
+    fontSize: 12,
   },
   noHabitsText: {
-    fontSize: 13,
     color: theme.colors.textMuted,
     textAlign: 'center',
   },

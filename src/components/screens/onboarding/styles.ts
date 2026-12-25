@@ -1,10 +1,6 @@
 import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create((theme) => ({
-  safeArea: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
   wrapper: {
     flex: 1,
     justifyContent: 'space-between',
@@ -13,20 +9,14 @@ export const styles = StyleSheet.create((theme) => ({
   // Header
   header: {
     alignItems: 'center',
-    paddingTop: 16,
-    paddingBottom: 8,
+    paddingTop: 12,
+    paddingBottom: 12,
   },
   brandTitle: {
     fontSize: 36,
     lineHeight: 40,
     color: theme.colors.text,
     letterSpacing: -1,
-  },
-  brandSubtitle: {
-    color: theme.colors.textMuted,
-    fontSize: 11,
-    marginTop: 4,
-    letterSpacing: 1.5,
   },
 
   // Pager
@@ -55,16 +45,12 @@ export const styles = StyleSheet.create((theme) => ({
 
   // Slide Content
   slideTitle: {
-    fontSize: 22,
-    lineHeight: 28,
-    marginBottom: 8,
+    marginBottom: 6,
     color: theme.colors.text,
   },
   slideDescription: {
     color: theme.colors.textMuted,
-    lineHeight: 22,
     marginBottom: 16,
-    fontSize: 14,
   },
 
   // Concept Cards (Slide 0)
@@ -73,52 +59,31 @@ export const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     gap: 12,
   },
-  conceptIcon: {
-    fontSize: 22,
-    width: 32,
-    textAlign: 'center',
-  },
   conceptText: {
     flex: 1,
   },
 
   // Tip box
   tipBox: {
-    marginTop: 12,
+    marginTop: 16,
     backgroundColor: theme.colors.paper,
-    borderWidth: 1.5,
+    borderWidth: 2,
     borderColor: theme.colors.border,
-    borderStyle: 'dashed',
-    borderRadius: 3,
+    borderRadius: theme.borderRadius,
     paddingVertical: 8,
     paddingHorizontal: 12,
   },
   tipText: {
-    fontSize: 10,
+    fontSize: 12,
     textAlign: 'center',
     color: theme.colors.textMuted,
   },
 
-  // Pill badge
-  pillBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: theme.colors.paper,
-    borderRadius: 3,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginBottom: 12,
-  },
-  pillText: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    letterSpacing: 1,
-    color: theme.colors.text,
-  },
-
   // Footer
   footer: {
+    borderTopWidth: theme.borderWidth,
+    borderColor: theme.colors.border,
+    paddingTop: 12,
     paddingHorizontal: 24,
     paddingBottom: 20,
     gap: 10,
@@ -131,11 +96,11 @@ export const styles = StyleSheet.create((theme) => ({
   },
   dot: {
     height: 8,
-    borderRadius: 4,
+    borderRadius: 2,
   },
   pageCounter: {
     textAlign: 'center',
-    fontSize: 10,
+    fontSize: 12,
     color: theme.colors.textMuted,
   },
 
@@ -144,13 +109,8 @@ export const styles = StyleSheet.create((theme) => ({
     marginBottom: 20,
   },
   sectionLabel: {
-    fontSize: 12,
-    letterSpacing: 1.2,
-    color: theme.colors.textMuted,
+    fontSize: 13,
     marginBottom: 8,
-  },
-  avatarPickerContainer: {
-    marginTop: 4,
   },
   avatarGrid: {
     flexDirection: 'row',
@@ -160,7 +120,7 @@ export const styles = StyleSheet.create((theme) => ({
   avatarChip: {
     width: 48,
     height: 48,
-    borderWidth: 2.5,
+    borderWidth: 2,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
     backgroundColor: theme.colors.paper,
@@ -174,11 +134,13 @@ export const styles = StyleSheet.create((theme) => ({
   avatarChipEmoji: {
     fontSize: 22,
   },
+  currencyScroll: {
+    marginHorizontal: -24, // Scrolls edge to edge instead of being cut off at the page margin
+  },
   currencyRow: {
     flexDirection: 'row',
     gap: 8,
-    flexWrap: 'wrap',
-    marginTop: 4,
+    paddingHorizontal: 24,
   },
   currencyChip: {
     paddingVertical: 10,
@@ -189,7 +151,7 @@ export const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius,
   },
   currencyChipSelected: {
-    backgroundColor: theme.colors.text,
+    backgroundColor: theme.colors.warning,
   },
 
   // ── Habit Picker Slide ─────────────────
@@ -202,7 +164,7 @@ export const styles = StyleSheet.create((theme) => ({
     paddingBottom: 24,
   },
   habitCounterContainer: {
-    alignSelf: 'center',
+    alignSelf: 'flex-start',
     marginBottom: 12,
     backgroundColor: theme.colors.paper,
     borderWidth: 2,
@@ -218,10 +180,6 @@ export const styles = StyleSheet.create((theme) => ({
     marginBottom: 16,
   },
   categoryLabel: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    letterSpacing: 1.5,
-    color: theme.colors.textMuted,
     marginBottom: 8,
   },
   habitChipsGrid: {
@@ -235,7 +193,7 @@ export const styles = StyleSheet.create((theme) => ({
     gap: 6,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderWidth: 2.5,
+    borderWidth: 2,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
     backgroundColor: theme.colors.paper,
@@ -247,14 +205,11 @@ export const styles = StyleSheet.create((theme) => ({
     fontSize: 16,
   },
   habitChipTitle: {
-    fontSize: 11,
-    fontWeight: 'bold',
-    letterSpacing: 0.5,
+    fontSize: 13,
     color: theme.colors.text,
   },
   habitChipCheck: {
     fontSize: 12,
-    fontWeight: 'bold',
     marginLeft: 2,
   },
   customHabitSection: {
@@ -272,13 +227,29 @@ export const styles = StyleSheet.create((theme) => ({
   customHabitInput: {
     flex: 1,
   },
+  customHabitField: {
+    marginVertical: 0,
+  },
+  customHabitAdd: {
+    alignSelf: 'center',
+  },
+  customEmojiRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginBottom: 12,
+  },
+  customEmojiChip: {
+    flex: 1,
+    width: undefined,
+    height: 40,
+  },
   addedCustomChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderWidth: 2.5,
+    borderWidth: 2,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
     backgroundColor: theme.colors.success,
@@ -296,8 +267,7 @@ export const styles = StyleSheet.create((theme) => ({
     overflow: 'hidden',
   },
   themeCardSelected: {
-    borderWidth: 4,
-    borderColor: theme.colors.success,
+    boxShadow: theme.shadows.lg,
   },
   themeCardHeader: {
     flexDirection: 'row',
@@ -308,13 +278,12 @@ export const styles = StyleSheet.create((theme) => ({
   },
   themeCardTitle: {
     fontSize: 14,
-    fontWeight: 'bold',
     letterSpacing: 1,
   },
   themeCheckBadge: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: theme.borderRadius,
     backgroundColor: theme.colors.success,
     borderWidth: 2,
     borderColor: theme.colors.border,
@@ -322,8 +291,7 @@ export const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
   },
   themePreview: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
+    padding: 16,
     gap: 6,
   },
   themePreviewBar: {
@@ -356,40 +324,6 @@ export const styles = StyleSheet.create((theme) => ({
   notifToggleEmoji: {
     fontSize: 20,
   },
-  timePickerContainer: {
-    marginTop: 4,
-  },
-  timePickerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  timeButton: {
-    width: 40,
-    height: 40,
-    borderWidth: 2.5,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  timeDisplay: {
-    minWidth: 80,
-    textAlign: 'center',
-    fontSize: 24,
-    fontWeight: 'bold',
-    letterSpacing: 2,
-    color: theme.colors.text,
-  },
-  timeLabel: {
-    textAlign: 'center',
-    marginTop: 6,
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    letterSpacing: 1,
-  },
   motivationBox: {
     marginTop: 16,
     borderTopWidth: 2,
@@ -398,10 +332,9 @@ export const styles = StyleSheet.create((theme) => ({
   },
   motivationText: {
     textAlign: 'center',
-    fontSize: 10,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 18,
     color: theme.colors.textMuted,
-    letterSpacing: 0.8,
   },
 
   // ── Final Slide ────────────────────────
@@ -414,37 +347,16 @@ export const styles = StyleSheet.create((theme) => ({
     lineHeight: 72,
   },
 
-  // ── Toggle switch (brutalist) ──────────
-  toggleTrack: {
-    width: 52,
-    height: 30,
-    borderWidth: 2.5,
-    borderColor: theme.colors.border,
-    borderRadius: 3,
-    backgroundColor: theme.colors.background,
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  toggleTrackActive: {
-    backgroundColor: theme.colors.success,
-  },
-  toggleThumb: {
-    width: 20,
-    height: 20,
-    borderRadius: 2,
-    backgroundColor: theme.colors.border,
-  },
-  toggleThumbActive: {
-    alignSelf: 'flex-end',
-    backgroundColor: theme.colors.border,
-  },
-
   // Validation error
   validationError: {
-    textAlign: 'center',
-    color: theme.colors.danger,
-    fontSize: 12,
-    fontWeight: 'bold',
-    marginTop: 4,
+    alignSelf: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius,
+    backgroundColor: theme.colors.danger,
+    color: theme.colors.onAccent,
+    overflow: 'hidden',
   },
 }));

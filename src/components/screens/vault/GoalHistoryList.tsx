@@ -15,7 +15,8 @@ export const GoalHistoryList = observer(({ goalId }: { goalId: string | null }) 
 
   if (!goalId || !goal$) return null;
 
-  const transactions = goal$.transactions.get() || [];
+  // Stored oldest first; the latest saving is the one people come back to check
+  const transactions = [...(goal$.transactions.get() || [])].reverse();
 
   const currencyCode = userState$.currencyCode.get() || 'USD';
   const currencySymbol = getCurrencySymbol(currencyCode);
@@ -35,10 +36,12 @@ export const GoalHistoryList = observer(({ goalId }: { goalId: string | null }) 
         transactions.map((tx: SavingTransaction) => (
           <View key={tx.id} style={stylesheet.txnItem}>
             <View style={stylesheet.txnHeader}>
-              <Typography variant="bodyBold" style={stylesheet.txnAmount}>
-                +{currencySymbol}
-                {formatAmount(tx.amount)}
-              </Typography>
+              <View style={stylesheet.txnAmountTag}>
+                <Typography variant="bodyBold" style={stylesheet.txnAmount}>
+                  +{currencySymbol}
+                  {formatAmount(tx.amount)}
+                </Typography>
+              </View>
               <Typography variant="mono" style={stylesheet.txnDate}>
                 {new Date(tx.date).toLocaleDateString(undefined, {
                   month: 'short',

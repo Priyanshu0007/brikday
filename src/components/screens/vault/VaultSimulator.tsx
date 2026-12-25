@@ -11,6 +11,7 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { vaultState$, userState$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
+import { getMonthShortName } from '@/utils/date';
 import { projectSavings } from '@/utils/savings';
 import { Typography } from '@/ui/Typography';
 import { stylesheet } from './styles';
@@ -52,7 +53,7 @@ const CustomSlider = ({
 }) => {
   const { theme } = useUnistyles();
   const [trackWidth, setTrackWidth] = useState(0);
-  const thumbSize = 40;
+  const thumbSize = 36;
 
   const translateX = useSharedValue(0);
   const isDragging = useSharedValue(false);
@@ -71,7 +72,6 @@ const CustomSlider = ({
       const percentage = (value - min) / (max - min);
       translateX.value = percentage * (trackWidth - thumbSize);
     }
-     
   }, [value, min, max, trackWidth, translateX, isDragging]);
 
   const updateInternalValue = (pos: number) => {
@@ -104,6 +104,18 @@ const CustomSlider = ({
       runOnJS(commitValue)(translateX.value);
     });
 
+  // Tapping the track jumps there, so the thumb does not have to be caught first
+  const tapGesture = Gesture.Tap().onEnd((event) => {
+    const target = Math.max(0, Math.min(event.x - thumbSize / 2, trackWidth - thumbSize));
+    // eslint-disable-next-line react-hooks/immutability
+    translateX.value = withTiming(target, { duration: 150 });
+    runOnJS(commitValue)(target);
+  });
+  const sliderGesture = Gesture.Exclusive(panGesture, tapGesture);
+
+  const animatedFillStyle = useAnimatedStyle(() => ({
+    width: translateX.value + thumbSize / 2,
+  }));
   const animatedThumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
   }));
@@ -122,11 +134,17 @@ const CustomSlider = ({
           {suffix}
         </Typography>
       </View>
-      <View style={stylesheet.customSliderTrack} onLayout={handleTrackLayout}>
-        <GestureDetector gesture={panGesture}>
-          <Animated.View style={[stylesheet.customSliderThumb, animatedThumbStyle]} />
-        </GestureDetector>
-      </View>
+      <GestureDetector gesture={sliderGesture}>
+        <View style={stylesheet.customSliderTrack}>
+          <View style={stylesheet.sliderRail} onLayout={handleTrackLayout}>
+            <Animated.View style={[stylesheet.sliderFill, animatedFillStyle]} />
+          </View>
+          <Animated.View style={[stylesheet.customSliderThumb, animatedThumbStyle]}>
+            <View style={stylesheet.sliderGrip} />
+            <View style={stylesheet.sliderGrip} />
+          </Animated.View>
+        </View>
+      </GestureDetector>
     </View>
   );
 };
@@ -151,13 +169,10 @@ export const VaultSimulator = observer(({ goalId }: VaultSimulatorProps) => {
   const completionDate = weeks === Infinity ? null : new Date();
   completionDate?.setDate(completionDate.getDate() + weeks * 7);
 
-  const formatDate = (d: Date | null) => {
-    if (!d) return 'NEVER';
-    const dd = String(d.getDate()).padStart(2, '0');
-    const mm = String(d.getMonth() + 1).padStart(2, '0');
-    const yyyy = d.getFullYear();
-    return `${dd}-${mm}-${yyyy}`;
-  };
+  // Spelled out, because 02-07-2027 is a different day depending on where you live
+  const completionLabel = completionDate
+    ? `${completionDate.getDate()} ${getMonthShortName(completionDate)} ${completionDate.getFullYear()}`
+    : 'NEVER';
 
   if (!goal$ || !goalId) return null;
 
@@ -165,11 +180,11 @@ export const VaultSimulator = observer(({ goalId }: VaultSimulatorProps) => {
     <View style={stylesheet.simulatorContent}>
       {/* Projection Display */}
       <View style={stylesheet.projectionContainer}>
-        <Typography variant="mono" style={stylesheet.projectionDate}>
-          {formatDate(completionDate)}
+        <Typography variant="h1" uppercase style={stylesheet.projectionDate}>
+          {completionLabel}
         </Typography>
         <Typography variant="bodyBold" style={stylesheet.projectionWeeks}>
-          IN {weeks === Infinity ? '∞' : weeks} WEEKS
+          IN {weeks === Infinity ? '∞' : weeks} {weeks === 1 ? 'WEEK' : 'WEEKS'}
         </Typography>
 
         {/* Dynamic Chart */}

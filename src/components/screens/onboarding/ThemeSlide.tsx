@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Pressable } from 'react-native';
 import { type SharedValue } from 'react-native-reanimated';
 import { Typography } from '@/ui/Typography';
-import { UnistylesRuntime } from 'react-native-unistyles';
+import { uiState$ } from '@/state/store';
 import { Colors } from '@/constants/theme';
 import { triggerHaptic } from '@/ui/haptics';
 import { SlideContent } from './SlideContent';
@@ -15,13 +15,11 @@ interface ThemeSlideProps {
 }
 
 export function ThemeSlide({ activeIndex, selectedTheme, onThemeChange }: ThemeSlideProps) {
-
-
   const handleThemeSelect = (selected: 'light' | 'dark') => {
     triggerHaptic('selection');
     onThemeChange(selected);
-    // Live preview — switch the app theme immediately
-    UnistylesRuntime.setTheme(selected);
+    // Live preview: the root layout applies the saved preference, status bar included
+    uiState$.theme.set(selected);
   };
 
   return (
@@ -43,24 +41,58 @@ export function ThemeSlide({ activeIndex, selectedTheme, onThemeChange }: ThemeS
             selectedTheme === 'light' && styles.themeCardSelected,
           ]}
         >
-          <View style={[styles.themeCardHeader, { borderBottomWidth: 2, borderBottomColor: Colors.light.border }]}>
-            <Typography
-              variant="bodyBold"
-              style={styles.themeCardTitle}
-              color={Colors.light.text}
-            >
-              ☀️  LIGHT MODE
+          <View
+            style={[
+              styles.themeCardHeader,
+              { borderBottomWidth: 2, borderBottomColor: Colors.light.border },
+            ]}
+          >
+            <Typography variant="bodyBold" style={styles.themeCardTitle} color={Colors.light.text}>
+              ☀️ LIGHT MODE
             </Typography>
             {selectedTheme === 'light' && (
               <View style={[styles.themeCheckBadge, { borderColor: Colors.light.border }]}>
-                <Typography variant="bodyBold" style={{ fontSize: 14 }} color={Colors.light.onAccent}>✓</Typography>
+                <Typography
+                  variant="bodyBold"
+                  style={{ fontSize: 14 }}
+                  color={Colors.light.onAccent}
+                >
+                  ✓
+                </Typography>
               </View>
             )}
           </View>
           <View style={styles.themePreview}>
-            <View style={[styles.themePreviewBar, { width: '80%', backgroundColor: Colors.light.success, borderColor: Colors.light.border }]} />
-            <View style={[styles.themePreviewBar, { width: '60%', backgroundColor: Colors.light.warning, borderColor: Colors.light.border }]} />
-            <View style={[styles.themePreviewBar, { width: '40%', backgroundColor: Colors.light.paper, borderColor: Colors.light.border }]} />
+            <View
+              style={[
+                styles.themePreviewBar,
+                {
+                  width: '80%',
+                  backgroundColor: Colors.light.success,
+                  borderColor: Colors.light.border,
+                },
+              ]}
+            />
+            <View
+              style={[
+                styles.themePreviewBar,
+                {
+                  width: '60%',
+                  backgroundColor: Colors.light.warning,
+                  borderColor: Colors.light.border,
+                },
+              ]}
+            />
+            <View
+              style={[
+                styles.themePreviewBar,
+                {
+                  width: '40%',
+                  backgroundColor: Colors.light.paper,
+                  borderColor: Colors.light.border,
+                },
+              ]}
+            />
           </View>
         </Pressable>
 
@@ -70,27 +102,66 @@ export function ThemeSlide({ activeIndex, selectedTheme, onThemeChange }: ThemeS
           style={[
             styles.themeCard,
             { backgroundColor: Colors.dark.background, borderColor: Colors.dark.border },
-            selectedTheme === 'dark' && [styles.themeCardSelected, { borderColor: Colors.dark.success }],
+            selectedTheme === 'dark' && styles.themeCardSelected,
           ]}
         >
-          <View style={[styles.themeCardHeader, { borderBottomWidth: 2, borderBottomColor: Colors.dark.border }]}>
-            <Typography
-              variant="bodyBold"
-              style={styles.themeCardTitle}
-              color={Colors.dark.text}
-            >
-              🌙  DARK MODE
+          <View
+            style={[
+              styles.themeCardHeader,
+              { borderBottomWidth: 2, borderBottomColor: Colors.dark.border },
+            ]}
+          >
+            <Typography variant="bodyBold" style={styles.themeCardTitle} color={Colors.dark.text}>
+              🌙 DARK MODE
             </Typography>
             {selectedTheme === 'dark' && (
-              <View style={[styles.themeCheckBadge, { backgroundColor: Colors.dark.success, borderColor: Colors.dark.border }]}>
-                <Typography variant="bodyBold" style={{ fontSize: 14 }} color={Colors.dark.background}>✓</Typography>
+              <View
+                style={[
+                  styles.themeCheckBadge,
+                  { backgroundColor: Colors.dark.success, borderColor: Colors.dark.border },
+                ]}
+              >
+                <Typography
+                  variant="bodyBold"
+                  style={{ fontSize: 14 }}
+                  color={Colors.dark.onAccent}
+                >
+                  ✓
+                </Typography>
               </View>
             )}
           </View>
           <View style={styles.themePreview}>
-            <View style={[styles.themePreviewBar, { width: '80%', backgroundColor: Colors.dark.success, borderColor: Colors.dark.border }]} />
-            <View style={[styles.themePreviewBar, { width: '60%', backgroundColor: Colors.dark.warning, borderColor: Colors.dark.border }]} />
-            <View style={[styles.themePreviewBar, { width: '40%', backgroundColor: Colors.dark.paper, borderColor: Colors.dark.border }]} />
+            <View
+              style={[
+                styles.themePreviewBar,
+                {
+                  width: '80%',
+                  backgroundColor: Colors.dark.success,
+                  borderColor: Colors.dark.border,
+                },
+              ]}
+            />
+            <View
+              style={[
+                styles.themePreviewBar,
+                {
+                  width: '60%',
+                  backgroundColor: Colors.dark.warning,
+                  borderColor: Colors.dark.border,
+                },
+              ]}
+            />
+            <View
+              style={[
+                styles.themePreviewBar,
+                {
+                  width: '40%',
+                  backgroundColor: Colors.dark.control,
+                  borderColor: Colors.dark.border,
+                },
+              ]}
+            />
           </View>
         </Pressable>
       </View>

@@ -1,34 +1,42 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
 import '@/global.css';
 
 import { Platform } from 'react-native';
 
+/**
+ * Both themes share one physical model: flat surfaces with a black outline that cast a hard black
+ * shadow. Dark mode gets its depth from three steps of charcoal, not from light borders.
+ *
+ * `border` is only for outlines, rules and shadows. For a high-contrast fill use `text`, with
+ * `background` as the colour on top of it.
+ */
 export const Colors = {
   light: {
-    background: '#FFFFFF',
-    paper: '#F4F4F0',
+    background: '#FFFFFF', // Screens, and wells inside a card (progress tracks, checkboxes)
+    paper: '#F4F4F0', // Panels, inputs and sheets
+    card: '#FFFFFF', // Raised cards
+    control: '#F4F4F0', // Neutral buttons
     border: '#000000',
     text: '#000000',
     textMuted: '#555555',
     success: '#4ADE80',
     warning: '#FBBF24',
     danger: '#EF4444',
+    dangerSoft: '#FFD9D6', // Card that needs attention; keeps normal text colours
     onAccent: '#000000', // Text on success / warning / danger surfaces
   },
   dark: {
-    background: '#090A0F', // Obsidian black
-    paper: '#161824', // Deep slate/indigo card container
-    border: '#E2E8F0', // Crisp slate off-white border
-    text: '#F8FAFC', // Slate-50 bright text
-    textMuted: '#94A3B8', // Slate-400 muted text
-    success: '#0DF289', // High-voltage neon mint green
-    warning: '#FFD000', // Bright vivid gold yellow
-    danger: '#FF3366', // Electric neon rose red
-    onAccent: '#000000', // Text on success / warning / danger surfaces
+    background: '#24222C',
+    paper: '#2F2C39',
+    card: '#383544',
+    control: '#4D495E',
+    border: '#000000',
+    text: '#F6F3EC',
+    textMuted: '#B9B4C7',
+    success: '#4ADE80',
+    warning: '#FBC02D',
+    danger: '#F87168',
+    dangerSoft: '#5E3239',
+    onAccent: '#000000',
   },
 } as const;
 

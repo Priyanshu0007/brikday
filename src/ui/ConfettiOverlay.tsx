@@ -205,14 +205,11 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: 16,
     borderWidth: 3,
     borderColor: theme.colors.border,
-    shadowColor: theme.colors.border,
-    shadowOffset: { width: 4, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 4,
+    borderRadius: theme.borderRadius,
+    boxShadow: theme.shadows.lg,
   },
   bannerText: {
-    color: theme.colors.background,
+    color: theme.colors.onAccent,
     textAlign: 'center',
   },
 }));

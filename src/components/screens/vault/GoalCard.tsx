@@ -1,12 +1,13 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
 import { observer } from '@legendapp/state/react';
 import { useUnistyles } from 'react-native-unistyles';
 import { vaultState$, userState$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
-import { formatAmount } from '@/utils/number';
 import { Typography } from '@/ui/Typography';
 import { BrutalistCard } from '@/ui/BrutalistCard';
+import { ProgressBar } from '@/ui/ProgressBar';
+import { GoalAmount } from './GoalAmount';
 
 import { stylesheet } from './styles';
 
@@ -26,34 +27,27 @@ export const GoalCard = observer(
     const currencyCode = userState$.currencyCode.get() || 'USD';
     const currencySymbol = getCurrencySymbol(currencyCode);
 
+    const isReached = target > 0 && saved >= target;
+
     return (
-      <BrutalistCard
-        style={stylesheet.cardSpacing}
-        backgroundColor={theme.colors.background}
-        onPress={() => onPress(goalId)}
-      >
-        <View style={stylesheet.sliderContainer}>
-          <View style={stylesheet.sliderHeader}>
-            <Typography variant="bodyBold">{title}</Typography>
-            <Typography variant="mono" style={stylesheet.percentBadge}>
-              {percentage}%
-            </Typography>
-          </View>
-
-          <Typography variant="caption" style={stylesheet.savedCaption}>
-            <Text style={{ fontFamily: theme.fonts.body }}>{currencySymbol}</Text>
-            {formatAmount(saved)} /{' '}
-            <Text style={{ fontFamily: theme.fonts.body }}>{currencySymbol}</Text>
-            {formatAmount(target)} SAVED
+      <BrutalistCard style={stylesheet.cardSpacing} onPress={() => onPress(goalId)}>
+        <View style={stylesheet.goalHeader}>
+          <Typography variant="bodyBold" style={stylesheet.goalTitle}>
+            {title}
           </Typography>
-
-          {/* Static Progress Bar */}
-          <View style={stylesheet.staticTrackContainer}>
-            <View style={stylesheet.track}>
-              <View style={[stylesheet.progressFill, { width: `${Math.min(percentage, 100)}%` }]} />
-            </View>
-          </View>
+          <Typography
+            variant="mono"
+            style={[stylesheet.percentBadge, isReached && stylesheet.percentBadgeReached]}
+          >
+            {percentage}%
+          </Typography>
         </View>
+
+        <GoalAmount saved={saved} target={target} currencySymbol={currencySymbol} />
+        <ProgressBar
+          value={progress}
+          color={isReached ? theme.colors.success : theme.colors.warning}
+        />
       </BrutalistCard>
     );
   },

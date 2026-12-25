@@ -74,10 +74,13 @@ export function HabitPickerSlide({
 
       {/* Counter Badge */}
       <View style={[styles.habitCounterContainer, isReady && styles.habitCounterReady]}>
-        <Typography variant="mono" style={[
+        <Typography
+          variant="mono"
+          style={[
             { fontSize: 12, fontWeight: 'bold' },
             isReady && { color: theme.colors.onAccent },
-          ]}>
+          ]}
+        >
           {totalSelected}/3 SELECTED {isReady ? '✓' : ''}
         </Typography>
       </View>
@@ -111,9 +114,7 @@ export function HabitPickerSlide({
                     {habit.title}
                   </Typography>
                   {isSelected && (
-                    <Typography
-                      style={[styles.habitChipCheck, { color: theme.colors.onAccent }]}
-                    >
+                    <Typography style={[styles.habitChipCheck, { color: theme.colors.onAccent }]}>
                       ✓
                     </Typography>
                   )}
@@ -131,7 +132,7 @@ export function HabitPickerSlide({
         </Typography>
 
         {/* Custom emoji picker */}
-        <View style={[styles.avatarGrid, { marginBottom: 8 }]}>
+        <View style={styles.customEmojiRow}>
           {CUSTOM_EMOJIS.map((emoji) => (
             <Pressable
               key={emoji}
@@ -141,7 +142,7 @@ export function HabitPickerSlide({
               }}
               style={[
                 styles.avatarChip,
-                { width: 40, height: 40 },
+                styles.customEmojiChip,
                 customEmoji === emoji && styles.avatarChipSelected,
               ]}
             >
@@ -156,6 +157,7 @@ export function HabitPickerSlide({
               value={customTitle}
               onChangeText={setCustomTitle}
               placeholder="e.g. NO SUGAR..."
+              containerStyle={styles.customHabitField}
               autoCapitalize="characters"
               maxLength={30}
             />
@@ -163,7 +165,7 @@ export function HabitPickerSlide({
           <BrutalistButton
             onPress={handleAddCustom}
             backgroundColor={theme.colors.warning}
-            size="sm"
+            style={styles.customHabitAdd}
             disabled={!customTitle.trim()}
           >
             + ADD

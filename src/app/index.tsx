@@ -1,27 +1,36 @@
 import React, { useEffect } from 'react';
 import { OnboardingScreen } from '@/components/screens/onboarding';
-import { appActions, authState$, streak$, today$, todayLog$, uiState$, userState$ } from '@/state/store';
+import {
+  appActions,
+  authState$,
+  streak$,
+  today$,
+  todayLog$,
+  uiState$,
+  userState$,
+} from '@/state/store';
+import { Screen } from '@/ui/Screen';
 import { Typography } from '@/ui/Typography';
 import { observer } from '@legendapp/state/react';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { StartDayPromptSheet } from '@/components/screens/StartDayPromptSheet';
 import { getLocalDateString } from '@/utils/date';
- 
+
 import { AnalyticsScreen } from '@/components/screens/AnalyticsScreen';
 import { BlueprintScreen } from '@/components/screens/BlueprintScreen';
 import { HabitsScreen } from '@/components/screens/HabitsScreen';
+import { LoginScreen } from '@/components/screens/LoginScreen';
 import { VaultScreen } from '@/components/screens/vault';
 import { triggerHaptic } from '@/ui/haptics';
-import { PressableScale } from 'pressto';
+import { PressableScale } from '@/ui/PressableScale';
 
 const DashboardHeader = observer(() => {
   const user = userState$.get();
   const streak = streak$.get();
-  const { theme } = useUnistyles();
 
   return (
     <View style={styles.header}>
@@ -40,17 +49,11 @@ const DashboardHeader = observer(() => {
               triggerHaptic('selection');
               router.push('/settings');
             }}
-            style={[
-              styles.profileButton,
-              { backgroundColor: theme.colors.paper, borderColor: theme.colors.border },
-            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            style={styles.profileButton}
           >
-            <Typography
-              variant="bodyBold"
-              style={[styles.profileIcon, { color: theme.colors.text }]}
-            >
-              👤
-            </Typography>
+            <Typography style={styles.profileIcon}>{user.avatarEmoji || '🧱'}</Typography>
           </PressableScale>
         </View>
       </View>
@@ -64,12 +67,13 @@ const DashboardHeader = observer(() => {
 const AppDashboard = observer(() => {
   const activeTab = uiState$.activeTab.get();
   const insets = useSafeAreaInsets();
-  const { theme } = useUnistyles();
+  const isFocused = useIsFocused();
 
   const log = todayLog$.get();
   const dismissedDate = uiState$.dismissedStartDayPromptForDate.get();
   const todayStr = today$.get();
-  const showPrompt = !log && dismissedDate !== todayStr;
+  // iOS cannot present a sheet from a covered screen, so wait until the user is back here
+  const showPrompt = isFocused && !log && dismissedDate !== todayStr;
 
   useEffect(() => {
     // Load the new day when the app stays open past midnight
@@ -107,14 +111,14 @@ const AppDashboard = observer(() => {
   };
 
   const tabs = [
-    { id: 'engine', label: 'HABITS', icon: '⚡' },
-    { id: 'vault', label: 'SAVINGS', icon: '🪙' },
+    { id: 'engine', label: 'HABITS', icon: '✅' },
+    { id: 'vault', label: 'SAVINGS', icon: '💵' },
     { id: 'blueprint', label: 'PROJECTS', icon: '🧱' },
     { id: 'analytics', label: 'ANALYTICS', icon: '📊' },
   ] as const;
 
   return (
-    <SafeAreaView style={styles.dashboardContainer} edges={['top', 'left', 'right']}>
+    <Screen edges={['top', 'left', 'right']}>
       {/* Header */}
       <DashboardHeader />
 
@@ -131,29 +135,16 @@ const AppDashboard = observer(() => {
       </View>
 
       {/* Stark Neo-Brutalist Tab Bar */}
-      <View
-        style={[
-          styles.tabBar,
-          {
-            paddingBottom: Math.max(insets.bottom, 8),
-            backgroundColor: theme.colors.background,
-            borderColor: theme.colors.border,
-          },
-        ]}
-      >
+      <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom - 8, 8) }]}>
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id;
           return (
             <PressableScale
               key={tab.id}
               onPress={() => handleTabPress(tab.id)}
-              style={[
-                styles.tabButton,
-                isActive && [
-                  styles.tabButtonActive,
-                  { backgroundColor: theme.colors.paper, borderColor: theme.colors.border },
-                ],
-              ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}
+              style={[styles.tabButton, isActive && styles.tabButtonActive]}
             >
               <Typography variant="mono" style={styles.tabIcon}>
                 {tab.icon}
@@ -179,7 +170,7 @@ const AppDashboard = observer(() => {
           uiState$.activeTab.set('engine');
         }}
       />
-    </SafeAreaView>
+    </Screen>
   );
 });
 
@@ -192,8 +183,7 @@ export default observer(function HomeScreen() {
       case 'onboarding':
         return <OnboardingScreen />;
       case 'login':
-        // return <LoginScreen />;
-        return <AppDashboard />;
+        return <LoginScreen />;
       case 'authenticated':
       default:
         return <AppDashboard />;
@@ -208,13 +198,9 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     backgroundColor: theme.colors.background,
   },
-  dashboardContainer: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
   header: {
     paddingHorizontal: 16,
-    paddingTop: 4,
+    paddingTop: 8,
     paddingBottom: 12,
     borderBottomWidth: theme.borderWidth,
     borderColor: theme.colors.border,
@@ -232,16 +218,17 @@ const styles = StyleSheet.create((theme) => ({
   },
   streakBadge: {
     backgroundColor: theme.colors.warning,
-    borderWidth: 2,
+    borderWidth: theme.borderWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    height: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
   },
   streakText: {
     color: theme.colors.onAccent,
-    fontSize: 11,
-    fontWeight: 'bold',
+    fontSize: 13,
+    fontFamily: theme.fonts.heading,
   },
   headerRightRow: {
     flexDirection: 'row',
@@ -249,12 +236,12 @@ const styles = StyleSheet.create((theme) => ({
     gap: 8,
   },
   profileButton: {
-    width: 36,
-    height: 36,
+    width: 40,
+    height: 40,
     borderWidth: theme.borderWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
+    backgroundColor: theme.colors.control,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -263,13 +250,13 @@ const styles = StyleSheet.create((theme) => ({
     lineHeight: 22,
   },
   headerSub: {
-    marginTop: 2,
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: theme.fonts.mono,
+    color: theme.colors.textMuted,
   },
   screenArea: {
     flex: 1,
-    backgroundColor: theme.colors.paper,
+    backgroundColor: theme.colors.background,
   },
   animatedScreen: {
     flex: 1,
@@ -286,17 +273,16 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    marginHorizontal: 4,
+    marginHorizontal: 3,
     borderRadius: theme.borderRadius,
-    borderWidth: 2,
+    borderWidth: theme.borderWidth,
     borderColor: 'transparent',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
   tabButtonActive: {
-    backgroundColor: theme.colors.paper,
-    borderWidth: 2,
+    backgroundColor: theme.colors.warning,
     borderColor: theme.colors.border,
+    boxShadow: theme.shadows.sm,
   },
   tabIcon: {
     fontSize: 20,
@@ -304,12 +290,12 @@ const styles = StyleSheet.create((theme) => ({
     marginBottom: 2,
   },
   tabLabel: {
-    fontSize: 9,
+    fontSize: 11,
     fontFamily: theme.fonts.heading,
     fontWeight: 'bold',
     color: theme.colors.textMuted,
   },
   tabLabelActive: {
-    color: theme.colors.text,
+    color: theme.colors.onAccent,
   },
 }));

@@ -11,9 +11,6 @@ export function OnboardingHeader() {
       <Typography variant="h1" style={styles.brandTitle} uppercase>
         BRIKDAY
       </Typography>
-      <Typography variant="mono" style={styles.brandSubtitle}>
-        BUILD YOUR LIFE, BRICK BY BRICK
-      </Typography>
     </View>
   );
 }

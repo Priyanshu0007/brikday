@@ -20,17 +20,66 @@ import { BrutalistInput } from '@/ui/BrutalistInput';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
 import { CURRENCY_OPTIONS } from '@/constants/currency';
 import { requestNotificationPermissions } from '@/utils/notifications';
-import { TimeInput } from './TimeInput';
+import { AVATAR_EMOJI_OPTIONS } from '@/state/hardcoded-data/onboarding-habits';
+import { BrutalistToggle } from '@/ui/BrutalistToggle';
+import { EmojiTile } from '@/ui/EmojiTile';
+import { ScreenHeader } from '@/ui/ScreenHeader';
+import { SegmentedControl } from '@/ui/SegmentedControl';
+import { TimeStepper } from '@/ui/TimeStepper';
+import { triggerHaptic } from '@/ui/haptics';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
 const THEME_OPTIONS = [
-  { label: 'System', value: 'system' as const },
-  { label: 'Light', value: 'light' as const },
-  { label: 'Dark', value: 'dark' as const },
-];
+  { label: 'SYSTEM', value: 'system' },
+  { label: 'LIGHT', value: 'light' },
+  { label: 'DARK', value: 'dark' },
+] as const;
+
+interface ReminderCardProps {
+  title: string;
+  description: string;
+  enabled: boolean;
+  onToggle: () => void;
+  time?: { hour: number; minute: number };
+  onTimeChange?: (hour: number, minute: number) => void;
+}
+
+function ReminderCard({
+  title,
+  description,
+  enabled,
+  onToggle,
+  time,
+  onTimeChange,
+}: ReminderCardProps) {
+  return (
+    <BrutalistCard>
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: enabled }}
+        onPress={() => {
+          triggerHaptic('selection');
+          onToggle();
+        }}
+        style={stylesheet.accordionHeader}
+      >
+        <View style={stylesheet.actionTextWrapper}>
+          <Typography variant="bodyBold">{title}</Typography>
+          <Typography variant="caption">{description}</Typography>
+        </View>
+        <BrutalistToggle value={enabled} />
+      </Pressable>
+      {enabled && time && onTimeChange ? (
+        <View style={stylesheet.timePicker}>
+          <TimeStepper hour={time.hour} minute={time.minute} onChange={onTimeChange} />
+        </View>
+      ) : null}
+    </BrutalistCard>
+  );
+}
 
 export const SettingsScreen = observer(function SettingsScreen() {
   const user = userState$.get();
@@ -43,9 +92,9 @@ export const SettingsScreen = observer(function SettingsScreen() {
   // Form local states
   const [profileName, setProfileName] = useState(user.username);
   const [profileRole, setProfileRole] = useState(user.role);
+  const [profileAvatar, setProfileAvatar] = useState(user.avatarEmoji);
 
   // Accordion state
-  const [themeAccordionOpen, setThemeAccordionOpen] = useState(false);
   const [currencyAccordionOpen, setCurrencyAccordionOpen] = useState(false);
 
   const handleOpenSheet = (type: 'profile') => {
@@ -54,23 +103,13 @@ export const SettingsScreen = observer(function SettingsScreen() {
     if (type === 'profile') {
       setProfileName(user.username);
       setProfileRole(user.role);
+      setProfileAvatar(user.avatarEmoji);
     }
   };
 
   const handleSaveProfile = () => {
-    appActions.updateProfile(profileName, profileRole);
+    appActions.updateProfile(profileName, profileRole, profileAvatar);
     setSheetType(null);
-  };
-
-  const toggleThemeAccordion = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setThemeAccordionOpen(!themeAccordionOpen);
-  };
-
-  const selectTheme = (newTheme: 'light' | 'dark' | 'system') => {
-    uiState$.theme.set(newTheme);
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setThemeAccordionOpen(false);
   };
 
   const toggleCurrencyAccordion = () => {
@@ -106,10 +145,10 @@ export const SettingsScreen = observer(function SettingsScreen() {
 
   const updateReminderTime = (
     key: 'morningReminder' | 'eveningRecap',
-    field: 'hour' | 'minute',
-    value: number,
+    hour: number,
+    minute: number,
   ) => {
-    appActions.updateNotificationSettings({ [key]: { ...notifPrefs[key], [field]: value } });
+    appActions.updateNotificationSettings({ [key]: { ...notifPrefs[key], hour, minute } });
   };
 
   return (
@@ -120,22 +159,12 @@ export const SettingsScreen = observer(function SettingsScreen() {
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
       >
-        {/* Title */}
-        <View style={stylesheet.header}>
-          <Typography variant="h2" uppercase>
-            SETTINGS
-          </Typography>
-          <Typography variant="mono" style={stylesheet.subtitle}>
-            ACCOUNT INFO
-          </Typography>
-        </View>
+        <ScreenHeader title="SETTINGS" subtitle="ACCOUNT INFO" />
 
         {/* Profile Card */}
         <BrutalistCard backgroundColor={theme.colors.warning}>
           <View style={stylesheet.profileRow}>
-            <View style={stylesheet.avatarPlaceholder}>
-              <Typography style={stylesheet.avatarEmoji}>{user.avatarEmoji || '🧱'}</Typography>
-            </View>
+            <EmojiTile emoji={user.avatarEmoji || '🧱'} size={64} style={stylesheet.avatar} />
             <View style={stylesheet.profileDetails}>
               <Typography variant="h3" color={theme.colors.onAccent} uppercase>
                 {user.username}
@@ -157,15 +186,15 @@ export const SettingsScreen = observer(function SettingsScreen() {
 
         <View style={stylesheet.actionList}>
           {/* Action 1: Edit Profile */}
-          <BrutalistCard backgroundColor={theme.colors.background}>
+          <BrutalistCard>
             <View style={stylesheet.actionItem}>
               <View style={stylesheet.actionTextWrapper}>
                 <Typography variant="bodyBold">YOUR PROFILE</Typography>
-                <Typography variant="caption">Change your name and bio</Typography>
+                <Typography variant="caption">Change your name, bio and avatar</Typography>
               </View>
               <BrutalistButton
                 onPress={() => handleOpenSheet('profile')}
-                backgroundColor={theme.colors.paper}
+                backgroundColor={theme.colors.control}
                 size="sm"
                 style={stylesheet.actionBtn}
               >
@@ -175,7 +204,7 @@ export const SettingsScreen = observer(function SettingsScreen() {
           </BrutalistCard>
 
           {/* Action 2: Database Editor */}
-          <BrutalistCard backgroundColor={theme.colors.background}>
+          <BrutalistCard>
             <View style={stylesheet.actionItem}>
               <View style={stylesheet.actionTextWrapper}>
                 <Typography variant="bodyBold">YOUR DATA</Typography>
@@ -183,7 +212,7 @@ export const SettingsScreen = observer(function SettingsScreen() {
               </View>
               <BrutalistButton
                 onPress={() => router.push('/editor')}
-                backgroundColor={theme.colors.paper}
+                backgroundColor={theme.colors.control}
                 size="sm"
                 style={stylesheet.actionBtn}
               >
@@ -199,51 +228,23 @@ export const SettingsScreen = observer(function SettingsScreen() {
         </Typography>
 
         <View style={stylesheet.actionList}>
-          <BrutalistCard backgroundColor={theme.colors.background}>
-            <Pressable onPress={toggleThemeAccordion} style={stylesheet.accordionHeader}>
-              <View style={stylesheet.actionTextWrapper}>
-                <Typography variant="bodyBold">APPEARANCE</Typography>
-                <Typography variant="caption">
-                  Current: {THEME_OPTIONS.find((t) => t.value === currentTheme)?.label || 'System'}
-                </Typography>
-              </View>
-              <Typography variant="bodyBold" style={{ fontSize: 20 }}>
-                {themeAccordionOpen ? '[-]' : '[+]'}
-              </Typography>
-            </Pressable>
-
-            {themeAccordionOpen && (
-              <View style={stylesheet.accordionContent}>
-                {THEME_OPTIONS.map((option) => (
-                  <Pressable
-                    key={option.value}
-                    style={[
-                      stylesheet.accordionOption,
-                      currentTheme === option.value && stylesheet.accordionOptionSelected,
-                    ]}
-                    onPress={() => selectTheme(option.value)}
-                  >
-                    <Typography
-                      variant="bodyBold"
-                      color={
-                        currentTheme === option.value ? theme.colors.text : theme.colors.textMuted
-                      }
-                    >
-                      {option.label}
-                    </Typography>
-                    {currentTheme === option.value && (
-                      <Typography variant="bodyBold" color={theme.colors.text}>
-                        ✓
-                      </Typography>
-                    )}
-                  </Pressable>
-                ))}
-              </View>
-            )}
+          <BrutalistCard>
+            <Typography variant="bodyBold">APPEARANCE</Typography>
+            <SegmentedControl
+              options={THEME_OPTIONS}
+              value={currentTheme}
+              onChange={(value) => uiState$.theme.set(value)}
+              style={stylesheet.themeControl}
+            />
           </BrutalistCard>
 
-          <BrutalistCard backgroundColor={theme.colors.background}>
-            <Pressable onPress={toggleCurrencyAccordion} style={stylesheet.accordionHeader}>
+          <BrutalistCard>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: currencyAccordionOpen }}
+              onPress={toggleCurrencyAccordion}
+              style={stylesheet.accordionHeader}
+            >
               <View style={stylesheet.actionTextWrapper}>
                 <Typography variant="bodyBold">CURRENCY</Typography>
                 <Typography variant="caption">
@@ -251,9 +252,7 @@ export const SettingsScreen = observer(function SettingsScreen() {
                   {CURRENCY_OPTIONS.find((c) => c.value === currentCurrency)?.label || 'Dollar ($)'}
                 </Typography>
               </View>
-              <Typography variant="bodyBold" style={{ fontSize: 20 }}>
-                {currencyAccordionOpen ? '[-]' : '[+]'}
-              </Typography>
+              <Typography variant="mono">{currencyAccordionOpen ? '[ - ]' : '[ + ]'}</Typography>
             </Pressable>
 
             {currencyAccordionOpen && (
@@ -295,84 +294,28 @@ export const SettingsScreen = observer(function SettingsScreen() {
         </Typography>
 
         <View style={stylesheet.actionList}>
-          {/* Morning Reminder */}
-          <BrutalistCard backgroundColor={theme.colors.background}>
-            <Pressable onPress={() => toggleNotification('morningReminder')} style={stylesheet.accordionHeader}>
-              <View style={stylesheet.actionTextWrapper}>
-                <Typography variant="bodyBold">MORNING REMINDER</Typography>
-                <Typography variant="caption">Time to build.</Typography>
-              </View>
-              <Typography variant="bodyBold" style={{ fontSize: 20 }}>
-                {notifPrefs.morningReminder.enabled ? '[ON]' : '[OFF]'}
-              </Typography>
-            </Pressable>
-            {notifPrefs.morningReminder.enabled && (
-              <View style={stylesheet.timePickerRow}>
-                <View style={stylesheet.timeInputWrapper}>
-                  <TimeInput
-                    label="HOUR (0-23)"
-                    value={notifPrefs.morningReminder.hour}
-                    max={23}
-                    onChange={(value) => updateReminderTime('morningReminder', 'hour', value)}
-                  />
-                </View>
-                <View style={stylesheet.timeInputWrapper}>
-                  <TimeInput
-                    label="MINUTE (0-59)"
-                    value={notifPrefs.morningReminder.minute}
-                    max={59}
-                    onChange={(value) => updateReminderTime('morningReminder', 'minute', value)}
-                  />
-                </View>
-              </View>
-            )}
-          </BrutalistCard>
-
-          {/* Evening Recap */}
-          <BrutalistCard backgroundColor={theme.colors.background}>
-            <Pressable onPress={() => toggleNotification('eveningRecap')} style={stylesheet.accordionHeader}>
-              <View style={stylesheet.actionTextWrapper}>
-                <Typography variant="bodyBold">EVENING RECAP</Typography>
-                <Typography variant="caption">Did you finish your habits?</Typography>
-              </View>
-              <Typography variant="bodyBold" style={{ fontSize: 20 }}>
-                {notifPrefs.eveningRecap.enabled ? '[ON]' : '[OFF]'}
-              </Typography>
-            </Pressable>
-            {notifPrefs.eveningRecap.enabled && (
-              <View style={stylesheet.timePickerRow}>
-                <View style={stylesheet.timeInputWrapper}>
-                  <TimeInput
-                    label="HOUR (0-23)"
-                    value={notifPrefs.eveningRecap.hour}
-                    max={23}
-                    onChange={(value) => updateReminderTime('eveningRecap', 'hour', value)}
-                  />
-                </View>
-                <View style={stylesheet.timeInputWrapper}>
-                  <TimeInput
-                    label="MINUTE (0-59)"
-                    value={notifPrefs.eveningRecap.minute}
-                    max={59}
-                    onChange={(value) => updateReminderTime('eveningRecap', 'minute', value)}
-                  />
-                </View>
-              </View>
-            )}
-          </BrutalistCard>
-
-          {/* Streak Alert */}
-          <BrutalistCard backgroundColor={theme.colors.background}>
-            <Pressable onPress={() => toggleNotification('streakAlert')} style={stylesheet.accordionHeader}>
-              <View style={stylesheet.actionTextWrapper}>
-                <Typography variant="bodyBold">STREAK ALERT</Typography>
-                <Typography variant="caption">Warn if streak is at risk at 21:30</Typography>
-              </View>
-              <Typography variant="bodyBold" style={{ fontSize: 20 }}>
-                {notifPrefs.streakAlert.enabled ? '[ON]' : '[OFF]'}
-              </Typography>
-            </Pressable>
-          </BrutalistCard>
+          <ReminderCard
+            title="MORNING REMINDER"
+            description="Time to build."
+            enabled={notifPrefs.morningReminder.enabled}
+            onToggle={() => toggleNotification('morningReminder')}
+            time={notifPrefs.morningReminder}
+            onTimeChange={(hour, minute) => updateReminderTime('morningReminder', hour, minute)}
+          />
+          <ReminderCard
+            title="EVENING RECAP"
+            description="Did you finish your habits?"
+            enabled={notifPrefs.eveningRecap.enabled}
+            onToggle={() => toggleNotification('eveningRecap')}
+            time={notifPrefs.eveningRecap}
+            onTimeChange={(hour, minute) => updateReminderTime('eveningRecap', hour, minute)}
+          />
+          <ReminderCard
+            title="STREAK ALERT"
+            description="Warn if streak is at risk at 21:30"
+            enabled={notifPrefs.streakAlert.enabled}
+            onToggle={() => toggleNotification('streakAlert')}
+          />
         </View>
 
         {/* Emergency Logout */}
@@ -404,6 +347,28 @@ export const SettingsScreen = observer(function SettingsScreen() {
             onChangeText={setProfileRole}
             placeholder="Change bio/role..."
           />
+          <Typography variant="bodyBold" style={stylesheet.avatarLabel}>
+            AVATAR
+          </Typography>
+          <View style={stylesheet.avatarGrid}>
+            {AVATAR_EMOJI_OPTIONS.map((emoji) => {
+              const isSelected = emoji === profileAvatar;
+              return (
+                <Pressable
+                  key={emoji}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setProfileAvatar(emoji);
+                  }}
+                  style={[stylesheet.avatarOption, isSelected && stylesheet.avatarOptionSelected]}
+                >
+                  <Typography style={stylesheet.avatarOptionEmoji}>{emoji}</Typography>
+                </Pressable>
+              );
+            })}
+          </View>
           <BrutalistButton
             onPress={handleSaveProfile}
             backgroundColor={theme.colors.success}
@@ -427,43 +392,22 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 120, // Clear bottom tabs
-  },
-  header: {
-    marginBottom: 16,
-  },
-  subtitle: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    marginTop: 4,
+    paddingTop: 16,
+    paddingBottom: 40,
   },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
   },
-  avatarPlaceholder: {
-    width: 64,
-    height: 64,
-    backgroundColor: theme.colors.background,
+  avatar: {
     borderWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarEmoji: {
-    fontSize: 32,
   },
   profileDetails: {
     flex: 1,
   },
   profileRoleText: {
-    fontSize: 12,
     color: theme.colors.onAccent,
-    opacity: 0.8,
-    marginTop: 2,
   },
   streakCount: {
     color: theme.colors.onAccent,
@@ -472,12 +416,10 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
   sectionTitle: {
     fontSize: 16,
-    marginTop: 24,
-    marginBottom: 10,
+    marginTop: 20,
+    marginBottom: 4,
   },
-  actionList: {
-    gap: 2,
-  },
+  actionList: {},
   actionItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -495,8 +437,36 @@ const stylesheet = StyleSheet.create((theme) => ({
     marginTop: 30,
   },
   form: {
-    paddingTop: 10,
-    paddingBottom: 4,
+    marginTop: -8,
+  },
+  avatarLabel: {
+    fontSize: 13,
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  avatarGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    margin: -2,
+  },
+  avatarOption: {
+    width: '10%',
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
+    borderRadius: theme.borderRadius,
+  },
+  avatarOptionSelected: {
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.warning,
+  },
+  avatarOptionEmoji: {
+    fontSize: 18,
+  },
+  themeControl: {
+    marginTop: 10,
   },
   submitBtn: {
     marginTop: 16,
@@ -523,15 +493,10 @@ const stylesheet = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.paper,
     borderRadius: theme.borderRadius,
   },
-  timePickerRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 16,
+  timePicker: {
+    marginTop: 14,
+    paddingTop: 12,
     borderTopWidth: 2,
     borderColor: theme.colors.border,
-    paddingTop: 16,
-  },
-  timeInputWrapper: {
-    flex: 1,
   },
 }));

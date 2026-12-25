@@ -1,9 +1,16 @@
-import { appActions, habitTemplates$ } from '@/state/store';
+import { appActions, habitTemplates$, today$ } from '@/state/store';
 import { DailyHabitEntry } from '@/state/types';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
 import { BrutalistCard } from '@/ui/BrutalistCard';
 import { BrutalistButton } from '@/ui/BrutalistButton';
+import { Checkbox } from '@/ui/Checkbox';
+import { EmojiTile } from '@/ui/EmojiTile';
 import { EmptyState } from '@/ui/EmptyState';
+import { IconButton } from '@/ui/IconButton';
+import { ProgressBar } from '@/ui/ProgressBar';
+import { ScreenHeader } from '@/ui/ScreenHeader';
+import { SectionLabel } from '@/ui/SectionLabel';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 import ViewShot, { ViewShotRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { WeeklySummaryCard } from './WeeklySummaryCard';
@@ -18,16 +25,16 @@ import {
   getMonthShortName,
   getWeekDates,
   isSameDay,
+  parseLocalDateString,
   shiftMonth,
   getYearGrid,
   YearGridCell,
 } from '@/utils/date';
 import { observer } from '@legendapp/state/react';
 import { router } from 'expo-router';
-import { PressableScale } from 'pressto';
+import { PressableScale } from '@/ui/PressableScale';
 import React, { useState, useRef } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
 // Read-only habit item for the bottom sheet detail view
@@ -41,60 +48,29 @@ const ReadOnlyHabitItem = ({ entry, dateStr }: { entry: DailyHabitEntry; dateStr
 
   const { theme } = useUnistyles();
 
-  const tickAnimatedStyle = useAnimatedStyle(
-    () => ({
-      opacity: withTiming(isCompleted ? 1 : 0, { duration: 200 }),
-      transform: [{ scale: withSpring(isCompleted ? 1 : 0.5) }],
-    }),
-  );
+  const textColor = isCompleted ? theme.colors.onAccent : theme.colors.text;
 
   return (
     <BrutalistCard
       accentColor={isCompleted ? theme.colors.success : undefined}
       neglected={isNeglected}
-      style={styles.cardSpacing}
+      padding={12}
     >
       <View style={styles.itemRow}>
-        <View style={[styles.checkbox, isCompleted && styles.checkboxChecked]}>
-          <Animated.View style={tickAnimatedStyle}>
-            <Typography
-              variant="bodyBold"
-              color={isCompleted ? theme.colors.background : theme.colors.text}
-              style={styles.checkboxTick}
-            >
-              ✓
-            </Typography>
-          </Animated.View>
-        </View>
-        <View style={styles.emojiSquare}>
-          <Typography style={styles.emojiText}>{entry.emoji || '⚡'}</Typography>
-        </View>
+        <Checkbox checked={isCompleted} />
+        <EmojiTile emoji={entry.emoji || '⚡'} />
         <View style={styles.textContainer}>
-          <StrikethroughText
-            struck={isCompleted}
-            color={isCompleted ? '#000000' : isNeglected ? '#FFFFFF' : theme.colors.text}
-          >
+          <StrikethroughText struck={isCompleted} color={textColor}>
             {title}
           </StrikethroughText>
           {isNeglected && (
-            <Typography variant="caption" style={{ color: '#FFEEEE', marginTop: 2 }}>
+            <Typography variant="caption" style={styles.itemDetail}>
               ✕ Missed
             </Typography>
           )}
           {note && (
-            <Typography
-              variant="caption"
-              style={{
-                color: isCompleted
-                  ? theme.colors.onAccent
-                  : isNeglected
-                    ? '#FFFFFF'
-                    : theme.colors.textMuted,
-                marginTop: 4,
-                fontFamily: theme.fonts.mono,
-              }}
-            >
-              📝 {note}
+            <Typography variant="caption" color={textColor} style={styles.itemDetail}>
+              {note}
             </Typography>
           )}
         </View>
@@ -103,8 +79,20 @@ const ReadOnlyHabitItem = ({ entry, dateStr }: { entry: DailyHabitEntry; dateStr
   );
 };
 
+const VIEW_MODES = [
+  { value: 'week', label: 'WEEK' },
+  { value: 'month', label: 'MONTH' },
+  { value: 'year', label: 'YEAR' },
+] as const;
+
+const YEAR_CELL = 16;
+const YEAR_GAP = 3;
+const YEAR_COLUMN_WIDTH = YEAR_CELL + YEAR_GAP;
+
 export const AnalyticsScreen = observer(function AnalyticsScreen() {
   const habits = habitTemplates$.get() || [];
+  // Observed, so the highlighted day moves on when the app stays open past midnight
+  const today = parseLocalDateString(today$.get());
 
   const { theme } = useUnistyles();
 
@@ -151,7 +139,10 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
   const monthCells = React.useMemo(() => getMonthGrid(monthAnchorDate), [monthAnchorDate]);
 
   // Year cells
-  const yearCells = React.useMemo(() => getYearGrid(yearAnchorDate.getFullYear()), [yearAnchorDate]);
+  const yearCells = React.useMemo(
+    () => getYearGrid(yearAnchorDate.getFullYear()),
+    [yearAnchorDate],
+  );
 
   const yearScrollRef = React.useRef<ScrollViewInstance>(null);
 
@@ -159,9 +150,9 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
     if (viewMode === 'year' && yearScrollRef.current) {
       const today = new Date();
       if (yearAnchorDate.getFullYear() === today.getFullYear()) {
-        const todayCell = yearCells.find(c => isSameDay(c.date, today));
+        const todayCell = yearCells.find((c) => isSameDay(c.date, today));
         if (todayCell) {
-          const xOffset = Math.max(0, todayCell.weekIndex * 16 - 150); 
+          const xOffset = Math.max(0, todayCell.weekIndex * YEAR_COLUMN_WIDTH - 150);
           setTimeout(() => {
             yearScrollRef.current?.scrollTo({ x: xOffset, animated: true });
           }, 100);
@@ -213,39 +204,41 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
     setIsSheetVisible(true);
   };
 
+  const getRateColor = (rate: number) => {
+    if (rate === 1) return theme.colors.success;
+    return rate > 0 ? theme.colors.warning : theme.colors.danger;
+  };
+
   const selectedDateString = getLocalDateString(selectedDate);
   const selectedDayStats = React.useMemo(
     () => appActions.getDayStats(selectedDateString),
     [selectedDateString],
   );
 
-  // ── Switcher ──
-  const renderSwitcher = () => (
-    <View style={styles.switcherContainer}>
-      {(['week', 'month', 'year'] as const).map((mode) => {
-        const isActive = viewMode === mode;
-        return (
-          <PressableScale
-            key={mode}
-            onPress={() => {
-              triggerHaptic('selection');
-              setViewMode(mode);
-            }}
-            style={[
-              styles.switcherButton,
-              isActive && styles.switcherButtonActive,
-              mode !== 'week' && styles.switcherButtonSeparator,
-            ]}
-          >
-            <Typography
-              variant="bodyBold"
-              style={[styles.switcherText, isActive && styles.switcherTextActive]}
-            >
-              {mode.toUpperCase()}
-            </Typography>
-          </PressableScale>
-        );
-      })}
+  const renderNav = (label: string, unit: string, onPrev: () => void, onNext: () => void) => (
+    <View style={styles.navHeader}>
+      <IconButton icon="◀" label={`Previous ${unit}`} onPress={onPrev} hapticFeedback="none" />
+      <Typography variant="bodyBold" style={styles.navLabel}>
+        {label}
+      </Typography>
+      <IconButton icon="▶" label={`Next ${unit}`} onPress={onNext} hapticFeedback="none" />
+    </View>
+  );
+
+  const renderLegend = () => (
+    <View style={styles.legend}>
+      {[
+        { label: 'ALL DONE', color: theme.colors.success },
+        { label: 'SOME', color: theme.colors.warning },
+        { label: 'MISSED', color: theme.colors.danger },
+      ].map(({ label, color }) => (
+        <View key={label} style={styles.legendItem}>
+          <View style={[styles.legendSwatch, { backgroundColor: color }]} />
+          <Typography variant="mono" style={styles.legendText}>
+            {label}
+          </Typography>
+        </View>
+      ))}
     </View>
   );
 
@@ -254,27 +247,27 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
     if (insights.length === 0) return null;
     return (
       <View style={styles.insightsContainer}>
-        <Typography variant="bodyBold" uppercase style={styles.chartTitle}>
-          Insights
-        </Typography>
+        <SectionLabel label="INSIGHTS" />
         {insights.map((insight, idx) => {
           const textColor = insight.type === 'neutral' ? undefined : theme.colors.onAccent;
           return (
-            <BrutalistCard 
-              key={idx} 
-              style={styles.insightCard}
-              accentColor={insight.type === 'positive' ? theme.colors.success : insight.type === 'warning' ? theme.colors.warning : undefined}
+            <BrutalistCard
+              key={idx}
+              accentColor={
+                insight.type === 'positive'
+                  ? theme.colors.success
+                  : insight.type === 'warning'
+                    ? theme.colors.warning
+                    : undefined
+              }
             >
               <View style={styles.insightRow}>
-                <View style={styles.insightEmojiBox}>
-                  <Typography style={styles.insightEmoji}>{insight.emoji}</Typography>
-                </View>
+                <EmojiTile emoji={insight.emoji} size={40} />
                 <View style={styles.insightTextContent}>
                   <Typography variant="bodyBold" color={textColor}>
                     {insight.title}
                   </Typography>
                   <Typography
-                    variant="mono"
                     style={[styles.insightDescription, textColor && { color: textColor }]}
                   >
                     {insight.description}
@@ -299,39 +292,13 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
 
     return (
       <View style={styles.viewSection}>
-        {/* Nav */}
-        <View style={styles.navHeader}>
-          {/* @ts-ignore */}
-          <PressableScale onPress={handlePrevWeek} style={styles.navButton}>
-            <Typography variant="bodyBold" color={theme.colors.text}>
-              ◀
-            </Typography>
-          </PressableScale>
-          <Typography variant="bodyBold" style={styles.navLabel}>
-            {rangeLabel}
-          </Typography>
-          {/* @ts-ignore */}
-          <PressableScale onPress={handleNextWeek} style={styles.navButton}>
-            <Typography variant="bodyBold" color={theme.colors.text}>
-              ▶
-            </Typography>
-          </PressableScale>
-        </View>
+        {renderNav(rangeLabel, 'week', handlePrevWeek, handleNextWeek)}
 
         {/* Day strip */}
         <View style={styles.weekStrip}>
           {weekCells.map((cell, idx) => {
-            const isToday = isSameDay(cell.date, new Date());
+            const isToday = isSameDay(cell.date, today);
             const { total, rate } = appActions.getDayStats(cell.dateString);
-            let bottomBarColor = 'transparent';
-            if (total > 0) {
-              bottomBarColor =
-                rate === 1
-                  ? theme.colors.success
-                  : rate > 0
-                    ? theme.colors.warning
-                    : theme.colors.danger;
-            }
             return (
               <PressableScale
                 key={cell.dateString}
@@ -339,18 +306,27 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
                 style={[
                   styles.weekDayCell,
                   isToday && styles.weekDayCellToday,
-                  idx === 6 && { borderRightWidth: 0 },
+                  idx > 0 && styles.weekDayCellSeparator,
                 ]}
               >
-                <Typography variant="caption" style={styles.weekDayLabel}>
+                <Typography
+                  variant="caption"
+                  style={[styles.weekDayLabel, isToday && styles.weekDayTextToday]}
+                >
                   {cell.dayName.substring(0, 1)}
                 </Typography>
-                <Typography variant="bodyBold" style={styles.weekDateLabel}>
+                <Typography
+                  variant="bodyBold"
+                  style={[styles.weekDateLabel, isToday && styles.weekDayTextToday]}
+                >
                   {cell.dayNumber}
                 </Typography>
-                {total > 0 && (
-                  <View style={[styles.weekStatusIndicator, { backgroundColor: bottomBarColor }]} />
-                )}
+                <View
+                  style={[
+                    styles.weekStatusIndicator,
+                    total > 0 && { backgroundColor: getRateColor(rate) },
+                  ]}
+                />
               </PressableScale>
             );
           })}
@@ -362,37 +338,34 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
 
         {/* Weekly bar chart */}
         <View style={styles.chartContainer}>
-          <Typography variant="bodyBold" uppercase style={styles.chartTitle}>
+          <Typography variant="h3" uppercase style={styles.chartTitle}>
             Completion Rates
           </Typography>
           <View style={styles.chartRow}>
             {weekCells.map((cell) => {
               const { total, rate } = appActions.getDayStats(cell.dateString);
-              const percentage = Math.round(rate * 100);
-              let barColor: string = theme.colors.paper;
-              if (total > 0) {
-                barColor =
-                  rate === 1
-                    ? theme.colors.success
-                    : rate > 0
-                      ? theme.colors.warning
-                      : theme.colors.danger;
-              }
-              const barHeight = total > 0 ? Math.max(10, rate * 90) : 4;
               return (
                 <PressableScale
                   key={cell.dateString}
                   onPress={() => handleOpenDayHistory(cell.date)}
                   style={styles.chartBarWrapper}
                 >
-                  {total > 0 && (
-                    <Typography variant="mono" style={styles.chartPercentageText}>
-                      {percentage}%
-                    </Typography>
-                  )}
-                  <View
-                    style={[styles.chartBar, { height: barHeight, backgroundColor: barColor }]}
-                  />
+                  <Typography variant="mono" style={styles.chartPercentageText}>
+                    {total > 0 ? `${Math.round(rate * 100)}%` : '–'}
+                  </Typography>
+                  <View style={styles.chartTrack}>
+                    {total > 0 && (
+                      <View
+                        style={[
+                          styles.chartBar,
+                          // A missed day keeps a sliver, so it differs from a day with no habits
+                          { height: `${Math.max(6, rate * 100)}%` },
+                          { backgroundColor: getRateColor(rate) },
+                          rate < 1 && styles.chartBarEdge,
+                        ]}
+                      />
+                    )}
+                  </View>
                   <Typography variant="mono" style={styles.chartBarLabel}>
                     {cell.dayName.substring(0, 1)}
                   </Typography>
@@ -402,10 +375,7 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
           </View>
         </View>
 
-        <BrutalistButton
-          onPress={handleShare}
-          style={{ marginTop: 24 }}
-        >
+        <BrutalistButton onPress={handleShare} style={{ marginTop: 24 }}>
           SHARE WEEK
         </BrutalistButton>
         {renderInsights()}
@@ -416,6 +386,9 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
   // ── Month View ──
   const renderMonthView = () => {
     const monthLabel = `${getMonthFullName(monthAnchorDate)} ${monthAnchorDate.getFullYear()}`;
+    const monthWeeks = Array.from({ length: Math.ceil(monthCells.length / 7) }, (_, week) =>
+      monthCells.slice(week * 7, week * 7 + 7),
+    );
     const monthDays = monthCells
       .filter((c) => c.isCurrentMonth)
       .map((c) => getLocalDateString(c.date));
@@ -436,24 +409,7 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
 
     return (
       <View style={styles.viewSection}>
-        {/* Nav */}
-        <View style={styles.navHeader}>
-          {/* @ts-ignore */}
-          <PressableScale onPress={handlePrevMonth} style={styles.navButton}>
-            <Typography variant="bodyBold" color={theme.colors.text}>
-              ◀
-            </Typography>
-          </PressableScale>
-          <Typography variant="bodyBold" style={styles.navLabel}>
-            {monthLabel}
-          </Typography>
-          {/* @ts-ignore */}
-          <PressableScale onPress={handleNextMonth} style={styles.navButton}>
-            <Typography variant="bodyBold" color={theme.colors.text}>
-              ▶
-            </Typography>
-          </PressableScale>
-        </View>
+        {renderNav(monthLabel, 'month', handlePrevMonth, handleNextMonth)}
 
         {/* Weekday headers */}
         <View style={styles.calendarHeaderRow}>
@@ -468,68 +424,75 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
 
         {/* Grid */}
         <View style={styles.calendarGrid}>
-          {monthCells.map((cell, idx) => {
-            const isToday = isSameDay(cell.date, new Date());
-            const { total, rate } = appActions.getDayStats(cell.dateString);
-            let cellBg: string = theme.colors.paper;
-            let cellOpacity = 1;
-            if (!cell.isCurrentMonth) {
-              cellBg = theme.colors.background;
-              cellOpacity = 0.4;
-            } else if (total > 0) {
-              if (rate === 1) cellBg = theme.colors.success;
-              else if (rate > 0) cellBg = theme.colors.warning;
-              else if (cell.date <= new Date()) cellBg = theme.colors.danger;
-            }
-            const hasAccent = cell.isCurrentMonth && total > 0;
-            return (
-              <PressableScale
-                key={`${cell.dateString}-${idx}`}
-                onPress={() => {
-                  if (cell.isCurrentMonth) handleOpenDayHistory(cell.date);
-                }}
-                style={[
-                  styles.calendarCell,
-                  { backgroundColor: cellBg, opacity: cellOpacity },
-                  isToday && styles.calendarCellToday,
-                ]}
-              >
-                <Typography
-                  variant="mono"
-                  style={styles.calendarCellText}
-                  color={hasAccent ? theme.colors.onAccent : theme.colors.text}
-                >
-                  {cell.dayNumber}
-                </Typography>
-              </PressableScale>
-            );
-          })}
+          {monthWeeks.map((week, weekIdx) => (
+            <View
+              key={weekIdx}
+              style={[styles.calendarRow, weekIdx > 0 && styles.calendarRowSeparator]}
+            >
+              {week.map((cell, idx) => {
+                const isToday = isSameDay(cell.date, today);
+                const { total, rate } = appActions.getDayStats(cell.dateString);
+                let cellBg: string = theme.colors.card;
+                if (!cell.isCurrentMonth) {
+                  cellBg = theme.colors.paper;
+                } else if (total > 0) {
+                  if (rate === 1) cellBg = theme.colors.success;
+                  else if (rate > 0) cellBg = theme.colors.warning;
+                  else if (cell.date <= today) cellBg = theme.colors.danger;
+                }
+                const hasAccent = cell.isCurrentMonth && total > 0;
+                const plainTextColor = cell.isCurrentMonth
+                  ? theme.colors.text
+                  : theme.colors.textMuted;
+                return (
+                  <PressableScale
+                    key={`${cell.dateString}-${idx}`}
+                    onPress={() => {
+                      if (cell.isCurrentMonth) handleOpenDayHistory(cell.date);
+                    }}
+                    style={[
+                      styles.calendarCell,
+                      idx > 0 && styles.calendarCellSeparator,
+                      { backgroundColor: cellBg },
+                    ]}
+                  >
+                    {isToday && (
+                      <View
+                        style={[
+                          styles.calendarToday,
+                          { borderColor: hasAccent ? theme.colors.onAccent : theme.colors.text },
+                        ]}
+                      />
+                    )}
+                    <Typography
+                      variant="mono"
+                      color={hasAccent ? theme.colors.onAccent : plainTextColor}
+                    >
+                      {cell.dayNumber}
+                    </Typography>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          ))}
         </View>
 
         <Typography variant="caption" style={styles.infoText}>
           💡 Tap a cell to see its habit list.
         </Typography>
+        {renderLegend()}
 
         {/* Monthly breakdown */}
         <View style={styles.breakdownContainer}>
-          <Typography variant="bodyBold" uppercase style={styles.chartTitle}>
+          <Typography variant="h3" uppercase style={styles.chartTitle}>
             Habit Breakdown
           </Typography>
           {habitBreakdown.map(({ habit, scheduledCount, completedCount, rate }) => {
             const percentage = Math.round(rate * 100);
-            let barColor: string = theme.colors.paper;
-            if (scheduledCount > 0) {
-              barColor =
-                rate === 1
-                  ? theme.colors.success
-                  : rate > 0
-                    ? theme.colors.warning
-                    : theme.colors.danger;
-            }
             return (
               <View key={habit.id} style={styles.breakdownItem}>
                 <View style={styles.breakdownTextRow}>
-                  <Typography style={{ marginRight: 6 }}>{habit.emoji || '⚡'}</Typography>
+                  <Typography>{habit.emoji || '⚡'}</Typography>
                   <Typography
                     variant="bodyBold"
                     style={styles.breakdownHabitTitle}
@@ -538,17 +501,10 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
                     {habit.title}
                   </Typography>
                   <Typography variant="mono" style={styles.breakdownFraction}>
-                    {completedCount}/{scheduledCount} D ({percentage}%)
+                    {completedCount}/{scheduledCount} ({percentage}%)
                   </Typography>
                 </View>
-                <View style={styles.progressBarOuter}>
-                  <View
-                    style={[
-                      styles.progressBarInner,
-                      { width: `${percentage}%`, backgroundColor: barColor },
-                    ]}
-                  />
-                </View>
+                <ProgressBar value={rate} color={getRateColor(rate)} height={14} />
               </View>
             );
           })}
@@ -561,16 +517,16 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
   // ── Year View ──
   const renderYearView = () => {
     const yearLabel = yearAnchorDate.getFullYear().toString();
-    
+
     const weeks: YearGridCell[][] = [];
-    yearCells.forEach(cell => {
+    yearCells.forEach((cell) => {
       if (!weeks[cell.weekIndex]) weeks[cell.weekIndex] = [];
       weeks[cell.weekIndex].push(cell);
     });
 
-    const monthLabels: { month: string, weekIndex: number }[] = [];
+    const monthLabels: { month: string; weekIndex: number }[] = [];
     let currentMonth = -1;
-    yearCells.forEach(cell => {
+    yearCells.forEach((cell) => {
       if (cell.isCurrentYear && cell.date.getMonth() !== currentMonth) {
         currentMonth = cell.date.getMonth();
         monthLabels.push({ month: getMonthShortName(cell.date), weekIndex: cell.weekIndex });
@@ -579,36 +535,27 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
 
     return (
       <View style={styles.viewSection}>
-        {/* Nav */}
-        <View style={styles.navHeader}>
-          {/* @ts-ignore */}
-          <PressableScale onPress={handlePrevYear} style={styles.navButton}>
-            <Typography variant="bodyBold" color={theme.colors.text}>
-              ◀
-            </Typography>
-          </PressableScale>
-          <Typography variant="bodyBold" style={styles.navLabel}>
-            {yearLabel}
-          </Typography>
-          {/* @ts-ignore */}
-          <PressableScale onPress={handleNextYear} style={styles.navButton}>
-            <Typography variant="bodyBold" color={theme.colors.text}>
-              ▶
-            </Typography>
-          </PressableScale>
-        </View>
+        {renderNav(yearLabel, 'year', handlePrevYear, handleNextYear)}
 
-        <ScrollView 
+        <ScrollView
           ref={yearScrollRef}
-          horizontal 
-          showsHorizontalScrollIndicator={false} 
+          horizontal
+          showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.yearScrollContent}
         >
           <View>
             <View style={styles.yearMonthsHeader}>
               {monthLabels.map((lbl, idx) => (
-                <View key={idx} style={[styles.yearMonthLabelContainer, { left: lbl.weekIndex * 16 }]}>
-                  <Typography variant="caption" style={styles.yearMonthLabel}>{lbl.month}</Typography>
+                <View
+                  key={idx}
+                  style={[
+                    styles.yearMonthLabelContainer,
+                    { left: lbl.weekIndex * YEAR_COLUMN_WIDTH },
+                  ]}
+                >
+                  <Typography variant="caption" style={styles.yearMonthLabel}>
+                    {lbl.month}
+                  </Typography>
                 </View>
               ))}
             </View>
@@ -617,7 +564,9 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
               <View style={styles.yearDayLabels}>
                 {['M', '', 'W', '', 'F', '', ''].map((day, idx) => (
                   <View key={idx} style={styles.yearDayLabelCell}>
-                    <Typography variant="caption" style={styles.yearDayLabelText}>{day}</Typography>
+                    <Typography variant="caption" style={styles.yearDayLabelText}>
+                      {day}
+                    </Typography>
                   </View>
                 ))}
               </View>
@@ -626,12 +575,12 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
                 {weeks.map((week, wIdx) => (
                   <View key={wIdx} style={styles.yearWeekCol}>
                     {week.map((cell, dIdx) => {
-                      const isToday = isSameDay(cell.date, new Date());
+                      const isToday = isSameDay(cell.date, today);
                       const { total, rate } = appActions.getDayStats(cell.dateString);
-                      
-                      let cellBg: string = theme.colors.paper;
+
+                      let cellBg: string = theme.colors.control;
                       let cellOpacity = 1;
-                      
+
                       if (!cell.isCurrentYear) {
                         cellBg = theme.colors.background;
                         cellOpacity = 0.3;
@@ -650,7 +599,7 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
                           cellOpacity = 1;
                         }
                       }
-                      
+
                       return (
                         <PressableScale
                           key={cell.dateString}
@@ -673,6 +622,8 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
         <Typography variant="caption" style={styles.infoText}>
           💡 Tap a cell to see its habit list.
         </Typography>
+        {renderLegend()}
+        {renderInsights()}
       </View>
     );
   };
@@ -688,7 +639,7 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
         </View>
       )}
       {selectedDayStats.total === 0 ? (
-        <BrutalistCard style={styles.emptyCard} backgroundColor={theme.colors.background}>
+        <BrutalistCard>
           <Typography variant="bodyBold" style={styles.emptyText}>
             NO HABITS SCHEDULED
           </Typography>
@@ -703,14 +654,7 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <Typography variant="h2" uppercase>
-          ANALYTICS
-        </Typography>
-        <Typography variant="mono" style={styles.subtitle}>
-          YOUR HABIT PROGRESS
-        </Typography>
-      </View>
+      <ScreenHeader title="ANALYTICS" subtitle="YOUR HABIT PROGRESS" />
 
       {habits.length === 0 ? (
         <EmptyState
@@ -718,18 +662,27 @@ export const AnalyticsScreen = observer(function AnalyticsScreen() {
           title="No Data Yet"
           description="Start tracking your daily habits to see analytics, streaks, and progress charts here."
           ctaLabel="SET UP HABITS ➔"
-          onCtaPress={() => router.push('/editor')}
+          onCtaPress={() => router.push('/editor?tab=engine')}
         />
       ) : (
         <>
-          {renderSwitcher()}
+          <SegmentedControl
+            options={VIEW_MODES}
+            value={viewMode}
+            onChange={setViewMode}
+            style={styles.switcher}
+          />
 
           <ScrollView
             style={styles.scrollView}
             contentContainerStyle={styles.scrollViewContent}
             showsVerticalScrollIndicator={false}
           >
-            {viewMode === 'week' ? renderWeekView() : viewMode === 'month' ? renderMonthView() : renderYearView()}
+            {viewMode === 'week'
+              ? renderWeekView()
+              : viewMode === 'month'
+                ? renderMonthView()
+                : renderYearView()}
           </ScrollView>
         </>
       )}
@@ -761,48 +714,20 @@ const styles = StyleSheet.create((theme) => ({
   container: {
     flex: 1,
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 16,
     backgroundColor: theme.colors.background,
   },
-  header: { marginBottom: 16 },
-  subtitle: { fontSize: 10, color: theme.colors.textMuted, marginTop: 4 },
-  switcherContainer: {
-    flexDirection: 'row',
-    borderWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
-    marginBottom: 16,
-    overflow: 'hidden',
-  },
-  switcherButton: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    backgroundColor: theme.colors.paper,
-  },
-  switcherButtonActive: { backgroundColor: theme.colors.warning },
-  switcherButtonSeparator: { borderLeftWidth: theme.borderWidth, borderColor: theme.colors.border },
-  switcherText: { fontSize: 12, fontFamily: theme.fonts.heading, color: theme.colors.textMuted },
-  switcherTextActive: { color: theme.colors.onAccent },
-  scrollView: { flex: 1, marginTop: 8 },
-  scrollViewContent: { paddingBottom: 120 },
-  viewSection: { marginBottom: 20 },
+  switcher: { marginBottom: 4 },
+  scrollView: { flex: 1 },
+  scrollViewContent: { paddingTop: 12, paddingBottom: 32 },
+  viewSection: {},
   navHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 16,
   },
-  navButton: {
-    borderWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: theme.colors.paper,
-  },
-  navLabel: { fontSize: 13, fontFamily: theme.fonts.mono, textAlign: 'center' },
+  navLabel: { textAlign: 'center' },
   weekStrip: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -814,24 +739,25 @@ const styles = StyleSheet.create((theme) => ({
   },
   weekDayCell: {
     flex: 1,
-    aspectRatio: 0.8,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
-    borderRightWidth: 1.5,
-    borderColor: theme.colors.border,
-    position: 'relative',
+    paddingTop: 8,
   },
-  weekDayCellToday: { backgroundColor: theme.colors.background },
-  weekDayLabel: { fontSize: 9, fontFamily: theme.fonts.heading, color: theme.colors.textMuted },
-  weekDateLabel: { fontSize: 15, fontFamily: theme.fonts.mono, fontWeight: 'bold', marginTop: 2 },
-  weekStatusIndicator: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 4 },
+  weekDayCellSeparator: { borderLeftWidth: 2, borderColor: theme.colors.border },
+  weekDayCellToday: { backgroundColor: theme.colors.text },
+  weekDayTextToday: { color: theme.colors.background },
+  weekDayLabel: { fontFamily: theme.fonts.heading, color: theme.colors.textMuted },
+  weekDateLabel: { fontSize: 16, fontFamily: theme.fonts.heading, marginBottom: 6 },
+  weekStatusIndicator: {
+    alignSelf: 'stretch',
+    height: 10,
+    borderTopWidth: 2,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.background,
+  },
   infoText: {
     marginTop: 8,
     color: theme.colors.textMuted,
-    fontSize: 10,
     textAlign: 'center',
-    fontStyle: 'italic',
   },
   chartContainer: {
     marginTop: 20,
@@ -841,51 +767,61 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius,
     backgroundColor: theme.colors.paper,
   },
-  chartTitle: {
-    fontSize: 14,
-    fontFamily: theme.fonts.heading,
-    marginBottom: 14,
+  chartTitle: { marginBottom: 12 },
+  chartRow: { flexDirection: 'row', gap: 6 },
+  chartBarWrapper: { flex: 1, alignItems: 'stretch' },
+  chartPercentageText: {
+    fontSize: 11,
     textAlign: 'center',
+    marginHorizontal: -6, // "100%" is wider than its column on small phones
+    marginBottom: 4,
   },
-  chartRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-end',
-    height: 120,
-    paddingBottom: 4,
-  },
-  chartBarWrapper: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' },
-  chartPercentageText: { fontSize: 8, color: theme.colors.textMuted, marginBottom: 4 },
-  chartBar: {
-    width: 20,
+  chartTrack: {
+    height: 104,
+    justifyContent: 'flex-end',
     borderWidth: 2,
     borderColor: theme.colors.border,
-    borderRadius: 3,
-    borderBottomWidth: 0,
+    borderRadius: 2,
+    backgroundColor: theme.colors.background,
+    overflow: 'hidden',
   },
-  chartBarLabel: { fontSize: 10, marginTop: 6, fontWeight: 'bold' },
+  chartBar: { borderColor: theme.colors.border },
+  chartBarEdge: { borderTopWidth: 2 },
+  chartBarLabel: { fontSize: 12, marginTop: 4, textAlign: 'center' },
   calendarHeaderRow: { flexDirection: 'row', marginBottom: 6 },
   calendarHeaderCell: { width: '14.285%', alignItems: 'center', justifyContent: 'center' },
-  calendarHeaderCellText: { fontSize: 11, fontWeight: 'bold', color: theme.colors.textMuted },
+  calendarHeaderCellText: { fontFamily: theme.fonts.heading, color: theme.colors.textMuted },
   calendarGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     borderWidth: theme.borderWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
     overflow: 'hidden',
   },
+  calendarRow: { flexDirection: 'row' },
+  calendarRowSeparator: { borderTopWidth: 2, borderColor: theme.colors.border },
   calendarCell: {
-    width: '14.285%',
-    aspectRatio: 1,
+    flex: 1,
+    height: 46,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 0.75,
-    borderColor: theme.colors.border,
   },
-  calendarCellToday: { borderWidth: 2, borderColor: theme.colors.warning },
-  calendarCellText: { fontSize: 13 },
+  calendarCellSeparator: { borderLeftWidth: 2, borderColor: theme.colors.border },
+  legend: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 16,
+    marginTop: 8,
+  },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendSwatch: {
+    width: 14,
+    height: 14,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    borderRadius: 2,
+  },
+  legendText: { fontSize: 12 },
+  calendarToday: { position: 'absolute', inset: 2, borderWidth: 2.5, borderRadius: 2 },
   breakdownContainer: {
     marginTop: 20,
     padding: 14,
@@ -894,68 +830,39 @@ const styles = StyleSheet.create((theme) => ({
     borderRadius: theme.borderRadius,
     backgroundColor: theme.colors.paper,
   },
-  breakdownItem: { marginBottom: 12 },
+  breakdownItem: { marginBottom: 14, gap: 4 },
   breakdownTextRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
+    alignItems: 'center',
+    gap: 8,
   },
-  breakdownHabitTitle: { fontSize: 12, flex: 1, marginRight: 8 },
-  breakdownFraction: { fontSize: 10, color: theme.colors.textMuted },
-  progressBarOuter: {
-    height: 12,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
-    overflow: 'hidden',
-    marginTop: 4,
-  },
-  progressBarInner: { height: '100%' },
-  detailsSection: { marginTop: 4, minHeight: 100 },
-  detailsStatRow: { alignItems: 'center', marginBottom: 12 },
-  detailsSubtitle: { fontSize: 11, color: theme.colors.textMuted },
-  cardSpacing: { marginVertical: 6 },
+  breakdownHabitTitle: { fontSize: 13, flex: 1 },
+  breakdownFraction: { fontSize: 12 },
+  detailsSection: { minHeight: 100 },
+  detailsStatRow: { marginBottom: 6 },
+  detailsSubtitle: { color: theme.colors.textMuted },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderWidth: 2.5,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  checkboxChecked: { backgroundColor: theme.colors.border },
-  checkboxTick: { fontSize: 14, lineHeight: 18 },
-  emojiSquare: {
-    width: 28,
-    height: 28,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emojiText: { fontSize: 14 },
+  itemDetail: { fontSize: 13, lineHeight: 18, marginTop: 2 },
   textContainer: { flex: 1, justifyContent: 'center' },
-  emptyCard: { paddingVertical: 20, alignItems: 'center', justifyContent: 'center' },
-  emptyText: { color: theme.colors.textMuted, fontSize: 12, textAlign: 'center' },
+  emptyText: { color: theme.colors.textMuted, textAlign: 'center' },
   yearScrollContent: { paddingBottom: 8, paddingHorizontal: 4 },
   yearMonthsHeader: { height: 20, position: 'relative', marginLeft: 20 },
   yearMonthLabelContainer: { position: 'absolute', top: 0 },
-  yearMonthLabel: { fontSize: 10, color: theme.colors.textMuted },
+  yearMonthLabel: { color: theme.colors.textMuted },
   yearGridContainer: { flexDirection: 'row' },
   yearDayLabels: { width: 16, marginRight: 4 },
-  yearDayLabelCell: { height: 12, marginBottom: 4, justifyContent: 'center', alignItems: 'center' },
-  yearDayLabelText: { fontSize: 9, color: theme.colors.textMuted },
-  yearGrid: { flexDirection: 'row', gap: 4 },
-  yearWeekCol: { flexDirection: 'column', gap: 4 },
+  yearDayLabelCell: {
+    height: YEAR_CELL,
+    marginBottom: YEAR_GAP,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  yearDayLabelText: { fontSize: 11, color: theme.colors.textMuted },
+  yearGrid: { flexDirection: 'row', gap: YEAR_GAP },
+  yearWeekCol: { flexDirection: 'column', gap: YEAR_GAP },
   yearCell: {
-    width: 12,
-    height: 12,
+    width: YEAR_CELL,
+    height: YEAR_CELL,
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderRadius: 2,
@@ -970,39 +877,19 @@ const styles = StyleSheet.create((theme) => ({
     left: 0,
     opacity: 0,
   },
-  insightsContainer: {
-    marginTop: 20,
-    paddingTop: 16,
-    borderTopWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
-  },
-  insightCard: {
-    marginBottom: 12,
-  },
+  insightsContainer: { marginTop: 16 },
   insightRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-  },
-  insightEmojiBox: {
-    width: 36,
-    height: 36,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  insightEmoji: {
-    fontSize: 18,
   },
   insightTextContent: {
     flex: 1,
     justifyContent: 'center',
   },
   insightDescription: {
-    fontSize: 11,
+    fontSize: 13,
+    lineHeight: 18,
     color: theme.colors.textMuted,
     marginTop: 2,
   },

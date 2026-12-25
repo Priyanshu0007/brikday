@@ -58,6 +58,7 @@ export const resetCurrentDay = () => {
     const todayStr = getLocalDateString();
     mmkvStorage.remove(`log:${todayStr}`);
     todayLog$.set(null);
+    uiState$.dismissedStartDayPromptForDate.set(undefined);
     console.log('[DevTool] Reset current day log.');
   } catch (error) {
     console.error('[DevTool] Failed to reset current day:', error);

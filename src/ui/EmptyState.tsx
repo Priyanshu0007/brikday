@@ -48,11 +48,7 @@ export function EmptyState({
 
         {/* CTA button */}
         {ctaLabel && onCtaPress && (
-          <BrutalistButton
-            onPress={onCtaPress}
-            style={stylesheet.cta}
-            size="md"
-          >
+          <BrutalistButton onPress={onCtaPress} style={stylesheet.cta} size="md">
             {ctaLabel}
           </BrutalistButton>
         )}
@@ -73,18 +69,14 @@ const stylesheet = StyleSheet.create((theme) => ({
   badge: {
     width: 64,
     height: 64,
-    borderRadius: 32,
+    borderRadius: theme.borderRadius,
     backgroundColor: theme.colors.warning,
     borderWidth: 3,
     borderColor: theme.colors.border,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
-    shadowColor: theme.colors.border,
-    shadowOffset: { width: 3, height: 3 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 3,
+    boxShadow: theme.shadows.md,
   },
   badgeEmoji: {
     fontSize: 32,
@@ -99,8 +91,6 @@ const stylesheet = StyleSheet.create((theme) => ({
     textAlign: 'center',
     color: theme.colors.textMuted,
     marginBottom: 24,
-    fontSize: 13,
-    lineHeight: 18,
     paddingHorizontal: 8,
   },
   cta: {

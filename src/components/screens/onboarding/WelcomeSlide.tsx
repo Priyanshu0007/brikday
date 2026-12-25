@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { type SharedValue } from 'react-native-reanimated';
 import { Typography } from '@/ui/Typography';
 import { BrutalistCard } from '@/ui/BrutalistCard';
+import { EmojiTile } from '@/ui/EmojiTile';
 import { useUnistyles } from 'react-native-unistyles';
 import { SlideContent } from './SlideContent';
 import { styles } from './styles';
@@ -25,15 +26,13 @@ export function WelcomeSlide({ activeIndex }: WelcomeSlideProps) {
         BUILD YOUR LIFE,{'\n'}BRICK BY BRICK
       </Typography>
       <Typography variant="body" style={[styles.slideDescription, { textAlign: 'center' }]}>
-        Track habits, save without debt, and ship your side projects.
-        Let&apos;s set you up in under 2 minutes.
+        Track habits, save without debt, and ship your side projects. Let&apos;s set you up in under
+        2 minutes.
       </Typography>
 
-      <BrutalistCard>
+      <BrutalistCard padding={12}>
         <View style={styles.conceptRow}>
-          <Typography variant="bodyBold" style={styles.conceptIcon}>
-            ⚡
-          </Typography>
+          <EmojiTile emoji="✅" size={40} />
           <View style={styles.conceptText}>
             <Typography variant="bodyBold">DAILY HABITS</Typography>
             <Typography variant="caption">Build streaks & stay consistent</Typography>
@@ -41,11 +40,9 @@ export function WelcomeSlide({ activeIndex }: WelcomeSlideProps) {
         </View>
       </BrutalistCard>
 
-      <BrutalistCard>
+      <BrutalistCard padding={12}>
         <View style={styles.conceptRow}>
-          <Typography variant="bodyBold" style={styles.conceptIcon}>
-            🪙
-          </Typography>
+          <EmojiTile emoji="💵" size={40} />
           <View style={styles.conceptText}>
             <Typography variant="bodyBold">SAVINGS VAULT</Typography>
             <Typography variant="caption">Save first, buy later — zero debt</Typography>
@@ -53,11 +50,9 @@ export function WelcomeSlide({ activeIndex }: WelcomeSlideProps) {
         </View>
       </BrutalistCard>
 
-      <BrutalistCard>
+      <BrutalistCard padding={12}>
         <View style={styles.conceptRow}>
-          <Typography variant="bodyBold" style={styles.conceptIcon}>
-            🧱
-          </Typography>
+          <EmojiTile emoji="🧱" size={40} />
           <View style={styles.conceptText}>
             <Typography variant="bodyBold">SIDE PROJECTS</Typography>
             <Typography variant="caption">Track & ship what matters</Typography>

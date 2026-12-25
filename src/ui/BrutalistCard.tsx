@@ -12,15 +12,16 @@ const PressableBrutalist4 = createAnimatedPressable((progress) => {
   };
 });
 
-
 interface BrutalistCardProps {
   children: React.ReactNode;
   backgroundColor?: string;
   style?: StyleProp<ViewStyle>;
+  /** Tints the card as needing attention. Text keeps its normal colours. */
   neglected?: boolean;
   accentColor?: string;
   onPress?: () => void;
   hapticFeedback?: HapticFeedbackType;
+  padding?: number;
 }
 
 export function BrutalistCard({
@@ -31,13 +32,13 @@ export function BrutalistCard({
   accentColor,
   onPress,
   hapticFeedback = 'soft',
+  padding = 16,
 }: BrutalistCardProps) {
   const { theme } = useUnistyles();
 
-  const finalBackgroundColor = backgroundColor || theme.colors.paper;
+  const finalBackgroundColor = backgroundColor || theme.colors.card;
 
-  // When neglected, the card decays: turns background to danger red, but keeps same shadow offset for alignment.
-  const activeBgColor = neglected ? theme.colors.danger : accentColor || finalBackgroundColor;
+  const activeBgColor = neglected ? theme.colors.dangerSoft : accentColor || finalBackgroundColor;
 
   const offset = 4;
 
@@ -73,7 +74,9 @@ export function BrutalistCard({
       {/* Foreground card layer */}
       {/* @ts-ignore */}
       <PressableWrapper onPress={onPress ? handlePress : undefined}>
-        <Animated.View style={[stylesheet.card, animatedCardStyle]}>{children}</Animated.View>
+        <Animated.View style={[stylesheet.card, { padding }, animatedCardStyle]}>
+          {children}
+        </Animated.View>
       </PressableWrapper>
     </View>
   );
@@ -94,6 +97,5 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderWidth: theme.borderWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
-    padding: 16,
   },
 }));

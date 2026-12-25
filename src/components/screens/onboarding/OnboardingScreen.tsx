@@ -1,4 +1,3 @@
- 
 'use no memo';
 import React, { useRef, useState, useCallback } from 'react';
 import { View } from 'react-native';
@@ -10,9 +9,12 @@ import {
   type PagerViewOnPageSelectedEvent,
 } from '@/ui/PagerView';
 import { appActions, OnboardingV2Config } from '@/state/store';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Screen } from '@/ui/Screen';
 import { UnistylesRuntime, useUnistyles } from 'react-native-unistyles';
-import { ONBOARDING_HABIT_OPTIONS, OnboardingHabitOption } from '@/state/hardcoded-data/onboarding-habits';
+import {
+  ONBOARDING_HABIT_OPTIONS,
+  OnboardingHabitOption,
+} from '@/state/hardcoded-data/onboarding-habits';
 import { TOTAL_SLIDES } from './constants';
 import { styles } from './styles';
 import { OnboardingHeader } from './OnboardingHeader';
@@ -45,11 +47,14 @@ export function OnboardingScreen() {
   const [validationError, setValidationError] = useState('');
 
   // ── Callbacks ───────────────────────────
-  const onPageScroll = useCallback((e: PagerViewOnPageScrollEvent) => {
-    const { position, offset } = e.nativeEvent;
-    // eslint-disable-next-line react-hooks/immutability
-    activeIndex.value = position + offset;
-  }, [activeIndex]);
+  const onPageScroll = useCallback(
+    (e: PagerViewOnPageScrollEvent) => {
+      const { position, offset } = e.nativeEvent;
+      // eslint-disable-next-line react-hooks/immutability
+      activeIndex.value = position + offset;
+    },
+    [activeIndex],
+  );
 
   const onPageSelected = useCallback((e: PagerViewOnPageSelectedEvent) => {
     setCurrentPage(e.nativeEvent.position);
@@ -58,9 +63,7 @@ export function OnboardingScreen() {
 
   const toggleHabit = useCallback((key: string) => {
     setSelectedHabitKeys((prev) =>
-      prev.includes(key)
-        ? prev.filter((k) => k !== key)
-        : [...prev, key]
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
     );
   }, []);
 
@@ -88,7 +91,9 @@ export function OnboardingScreen() {
         return true;
       case 2: // Habits
         if (selectedHabitKeys.length + customHabits.length < 3) {
-          setValidationError(`Pick at least 3 habits (${selectedHabitKeys.length + customHabits.length}/3)`);
+          setValidationError(
+            `Pick at least 3 habits (${selectedHabitKeys.length + customHabits.length}/3)`,
+          );
           return false;
         }
         return true;
@@ -127,7 +132,7 @@ export function OnboardingScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <Screen>
       <View style={styles.wrapper}>
         <OnboardingHeader />
 
@@ -189,6 +194,6 @@ export function OnboardingScreen() {
           validationError={validationError}
         />
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }

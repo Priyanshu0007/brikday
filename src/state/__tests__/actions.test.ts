@@ -239,11 +239,37 @@ describe('calculateStreak()', () => {
     expect(appActions.calculateStreak()).toBe(1);
   });
 
-  test('breaks streak on a day with zero entries (empty log)', () => {
+  test('a day with nothing scheduled neither breaks nor extends the streak', () => {
     seedLog(daysAgo(1), makeCompletedLog(daysAgo(1)));
-    // 2 days ago: log exists but has no entries
+    // 2 days ago: the day was started, but no habit was scheduled
     seedLog(daysAgo(2), { date: daysAgo(2), entries: [], generatedAt: Date.now() });
     seedLog(daysAgo(3), makeCompletedLog(daysAgo(3)));
+
+    expect(appActions.calculateStreak()).toBe(2);
+  });
+
+  test('skips unscheduled days on which the app was never opened', () => {
+    // Every other day, last scheduled yesterday
+    const start = new Date();
+    start.setDate(start.getDate() - 5);
+    habitTemplates$.set([
+      makeHabit({ id: 'h1', scheduleType: 'alternate_days', startDate: start.getTime() }),
+    ]);
+    [1, 3, 5].forEach((n) => seedLog(daysAgo(n), makeCompletedLog(daysAgo(n))));
+
+    expect(appActions.calculateStreak()).toBe(3);
+  });
+
+  test('breaks on a scheduled day on which the app was never opened', () => {
+    habitTemplates$.set([makeHabit({ id: 'h1' })]);
+    [1, 3].forEach((n) => seedLog(daysAgo(n), makeCompletedLog(daysAgo(n))));
+
+    expect(appActions.calculateStreak()).toBe(1);
+  });
+
+  test('a habit deleted since then still counts as scheduled on the day it was missed', () => {
+    habitTemplates$.set([makeHabit({ id: 'h1', archivedAt: Date.now() })]);
+    [1, 3].forEach((n) => seedLog(daysAgo(n), makeCompletedLog(daysAgo(n))));
 
     expect(appActions.calculateStreak()).toBe(1);
   });
@@ -545,6 +571,16 @@ describe('generateInsights()', () => {
     expect(onFire()?.description).toContain('3-day streak');
   });
 
+  test("a habit's streak skips unscheduled days without a log", () => {
+    const start = new Date();
+    start.setDate(start.getDate() - 5);
+    habitTemplates$.set([
+      makeHabit({ id: 'alt', scheduleType: 'alternate_days', startDate: start.getTime() }),
+    ]);
+    [1, 3, 5].forEach((n) => seedLog(daysAgo(n), makeCompletedLog(daysAgo(n), ['alt'])));
+    expect(onFire()?.description).toContain('3-day streak');
+  });
+
   test('does not warn about deleted habits', () => {
     habitTemplates$.set([makeHabit({ id: 'gone', archivedAt: Date.now() })]);
     seedLog(daysAgo(8), makeCompletedLog(daysAgo(8), ['gone']));
@@ -612,6 +648,14 @@ describe('notifications', () => {
     expect(userState$.avatarEmoji.get()).toBe('🦊');
   });
 
+  /** Days (0 = today) for which the last scheduled streak alerts fire. */
+  const alertDays = () => {
+    const dates: Date[] = mocked.scheduleStreakAlert.mock.lastCall?.[0] ?? [];
+    return [0, 1, 2, 3, 4, 5, 6].filter((n) =>
+      dates.some((date) => getLocalDateString(date) === daysAgo(-n)),
+    );
+  };
+
   test("finishing every habit cancels tonight's streak alert", async () => {
     notificationState$.streakAlert.enabled.set(true);
     habitTemplates$.set([makeHabit({ id: 'h1' })]);
@@ -619,11 +663,52 @@ describe('notifications', () => {
 
     appActions.toggleHabit('h1');
     await appActions.rescheduleNotifications();
-    expect(mocked.scheduleStreakAlert).toHaveBeenLastCalledWith(true);
+    expect(alertDays()).toEqual([1, 2, 3, 4, 5, 6]);
 
     appActions.toggleHabit('h1');
     await appActions.rescheduleNotifications();
-    expect(mocked.scheduleStreakAlert).toHaveBeenLastCalledWith(false);
+    expect(alertDays()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+
+  test('the streak alert leaves out days with nothing scheduled', async () => {
+    notificationState$.streakAlert.enabled.set(true);
+    habitTemplates$.set([
+      makeHabit({ id: 'h1', scheduleType: 'alternate_days', startDate: Date.now() }),
+    ]);
+    await appActions.rescheduleNotifications();
+    expect(alertDays()).toEqual([0, 2, 4, 6]);
+  });
+
+  /** Lets rescheduling that an action started in the background finish. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  test('adding or deleting a habit updates the streak alert', async () => {
+    notificationState$.streakAlert.enabled.set(true);
+    await appActions.rescheduleNotifications();
+    expect(alertDays()).toEqual([]);
+
+    appActions.addHabit('NEW');
+    await settle();
+    expect(alertDays()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+
+    appActions.deleteHabit(habitTemplates$.peek()[0].id);
+    await settle();
+    expect(alertDays()).toEqual([]);
+  });
+
+  test('logging out stops reminders, and logging in brings them back', async () => {
+    notificationState$.morningReminder.set({ enabled: true, hour: 7, minute: 0 });
+    mocked.scheduleMorningReminder.mockClear();
+    mocked.cancelAllScheduled.mockClear();
+
+    appActions.logout();
+    await settle();
+    expect(mocked.cancelAllScheduled).toHaveBeenCalled();
+    expect(mocked.scheduleMorningReminder).not.toHaveBeenCalled();
+
+    appActions.login('ME');
+    await settle();
+    expect(mocked.scheduleMorningReminder).toHaveBeenCalledWith(7, 0);
   });
 });
 
@@ -640,5 +725,28 @@ describe('migrateToLogSystem()', () => {
     migrateToLogSystem();
     expect(habitTemplates$.get().map((h) => h.id)).toEqual(['old']);
     expect(logIndex$.get()).toContain(daysAgo(1));
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════════════════
+// logout() / login()
+// ═══════════════════════════════════════════════════════════════════════════
+
+describe('logout() and login()', () => {
+  test('keep all data on the device', () => {
+    authState$.status.set('authenticated');
+    userState$.username.set('ME');
+    habitTemplates$.set([makeHabit()]);
+    appActions.generateDailyLogIfMissing();
+    appActions.toggleHabit('h_test_1');
+
+    appActions.logout();
+    expect(authState$.status.get()).toBe('login');
+
+    appActions.login('  ME AGAIN ');
+    expect(authState$.status.get()).toBe('authenticated');
+    expect(userState$.username.get()).toBe('ME AGAIN');
+    expect(habitTemplates$.peek()).toHaveLength(1);
+    expect(appActions.calculateStreak()).toBe(1);
   });
 });

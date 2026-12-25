@@ -1,11 +1,14 @@
- 
 'use no memo';
 import { TrueSheet } from '@lodev09/react-native-true-sheet';
 import React, { useEffect, useRef } from 'react';
 import { View, type ScrollViewInstance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { IconButton } from './IconButton';
 import { Typography } from './Typography';
+
+const PRESENT_RETRIES = 8;
+const PRESENT_RETRY_MS = 250;
 
 interface BrutalistBottomSheetProps {
   visible: boolean;
@@ -35,13 +38,31 @@ export function BrutalistBottomSheet({
   const scrollable = scrollableRef !== undefined;
 
   useEffect(() => {
-    if (visible) {
-      isPresented.current = true;
-      sheetRef.current?.present();
-    } else if (isPresented.current) {
-      sheetRef.current?.dismiss();
-      isPresented.current = false;
+    if (!visible) {
+      if (isPresented.current) {
+        sheetRef.current?.dismiss();
+        isPresented.current = false;
+      }
+      return;
     }
+
+    // iOS refuses to present while the screen is still animating in, so try again shortly after
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    const present = (attemptsLeft: number) => {
+      isPresented.current = true;
+      sheetRef.current?.present().catch(() => {
+        if (cancelled) return;
+        isPresented.current = false;
+        if (attemptsLeft > 0) retry = setTimeout(() => present(attemptsLeft - 1), PRESENT_RETRY_MS);
+      });
+    };
+    present(PRESENT_RETRIES);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(retry);
+    };
   }, [visible]);
 
   // Long scrollable content gets a fixed fractional detent, everything else hugs its content
@@ -49,9 +70,10 @@ export function BrutalistBottomSheet({
 
   const headerElement = (
     <View style={stylesheet.header}>
-      <Typography variant="h2" uppercase>
+      <Typography variant="h2" uppercase numberOfLines={2} style={stylesheet.title}>
         {title}
       </Typography>
+      <IconButton icon="✕" label="Close" size={36} onPress={() => sheetRef.current?.dismiss()} />
     </View>
   );
 
@@ -97,29 +119,29 @@ export function BrutalistBottomSheet({
 const stylesheet = StyleSheet.create((theme) => ({
   sheetContent: {
     paddingBottom: 16,
-    paddingHorizontal: 16,
   },
   header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingTop: 20,
     paddingBottom: 16,
-    borderBottomWidth: 2,
-    borderColor: theme.colors.border,
-    marginBottom: 20,
-    marginTop: 8,
     paddingHorizontal: 16,
+    borderBottomWidth: theme.borderWidth,
+    borderColor: theme.colors.border,
+  },
+  title: {
+    flex: 1,
   },
   content: {
-    paddingBottom: 0,
+    paddingTop: 16,
+    paddingHorizontal: 16,
   },
   fill: {
     flex: 1,
   },
   footer: {
     backgroundColor: theme.colors.paper,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 8,
   },
   scrollableContent: {
     flex: 1,
@@ -127,7 +149,7 @@ const stylesheet = StyleSheet.create((theme) => ({
     paddingBottom: 16,
   },
   footerContainer: {
-    borderTopWidth: 2,
+    borderTopWidth: theme.borderWidth,
     borderColor: theme.colors.border,
     paddingHorizontal: 16,
     paddingTop: 12,

@@ -1,32 +1,38 @@
 import React, { useRef, useState } from 'react';
-import { Alert, View, TouchableOpacity, ScrollView, type ScrollViewInstance } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { Alert, Pressable, View, ScrollView, type ScrollViewInstance } from 'react-native';
 import { observer } from '@legendapp/state/react';
 import { habitTemplates$, appActions, ScheduleType } from '@/state/store';
 import { useUnistyles } from 'react-native-unistyles';
 import { Typography } from '@/ui/Typography';
-import { BrutalistCard } from '@/ui/BrutalistCard';
 import { BrutalistButton } from '@/ui/BrutalistButton';
 import { BrutalistInput } from '@/ui/BrutalistInput';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
 import { EmojiPicker } from '@/ui/EmojiPicker';
+import {
+  DEFAULT_CATEGORY_COLOR,
+  getCategoryLabel,
+  HABIT_CATEGORIES,
+  withEmoji,
+} from '@/constants/categories';
+import { SegmentedControl } from '@/ui/SegmentedControl';
+import { triggerHaptic } from '@/ui/haptics';
 import { DayPicker } from './DayPicker';
+import { ConfirmDeleteSheet } from './ConfirmDeleteSheet';
+import { EntityRow } from './EntityRow';
 import { stylesheet } from './styles';
 
-const PREDEFINED_CATEGORIES = [
-  { name: 'HEALTH', emoji: '💪', color: '#4ADE80' },
-  { name: 'WORK', emoji: '💼', color: '#FB923C' },
-  { name: 'LEARNING', emoji: '📚', color: '#38BDF8' },
-  { name: 'MINDFULNESS', emoji: '🧘', color: '#E879F9' },
-  { name: 'FITNESS', emoji: '🏃', color: '#FBBF24' },
-  { name: 'CREATIVE', emoji: '🎨', color: '#A78BFA' },
-  { name: 'FINANCE', emoji: '💰', color: '#F472B6' },
-  { name: 'OTHER', emoji: '⚡', color: '#94A3B8' },
-];
+const DAY_LABELS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
-const getCategoryDisplay = (name: string) => {
-  const predefined = PREDEFINED_CATEGORIES.find(c => c.name === name.toUpperCase());
-  return predefined ? `${predefined.emoji} ${name.toUpperCase()}` : name.toUpperCase();
+const SCHEDULE_OPTIONS = [
+  { value: 'daily', label: 'EVERY DAY' },
+  { value: 'alternate_days', label: 'OTHER DAYS' },
+  { value: 'specific_days', label: 'CHOOSE DAYS' },
+] as const;
+
+const getScheduleLabel = (type: ScheduleType, days: number[] = []) => {
+  if (type === 'alternate_days') return 'EVERY OTHER DAY';
+  if (type === 'specific_days') return days.map((day) => DAY_LABELS[day]).join(', ');
+  return 'EVERY DAY';
 };
 
 export const EngineEditor = observer(() => {
@@ -43,7 +49,7 @@ export const EngineEditor = observer(() => {
   const [scheduleType, setScheduleType] = useState<ScheduleType>('daily');
   const [specificDays, setSpecificDays] = useState<number[]>([]);
   const [category, setCategory] = useState<string>('');
-  const [categoryColor, setCategoryColor] = useState<string>('#94A3B8');
+  const [categoryColor, setCategoryColor] = useState<string>(DEFAULT_CATEGORY_COLOR);
   const [isCustomCategory, setIsCustomCategory] = useState(false);
   const [customCategoryName, setCustomCategoryName] = useState('');
 
@@ -54,13 +60,13 @@ export const EngineEditor = observer(() => {
       setEmoji(habit.emoji);
       setScheduleType(habit.scheduleType);
       setSpecificDays(habit.specificDays || []);
-      
+
       const cat = habit.category || '';
-      const color = habit.categoryColor || '#94A3B8';
+      const color = habit.categoryColor || DEFAULT_CATEGORY_COLOR;
       setCategory(cat);
       setCategoryColor(color);
-      
-      const isPredef = PREDEFINED_CATEGORIES.some(p => p.name === cat.toUpperCase());
+
+      const isPredef = HABIT_CATEGORIES.some((p) => p.name === cat.toUpperCase());
       if (cat && !isPredef) {
         setIsCustomCategory(true);
         setCustomCategoryName(cat);
@@ -68,7 +74,7 @@ export const EngineEditor = observer(() => {
         setIsCustomCategory(false);
         setCustomCategoryName('');
       }
-      
+
       setEditingId(id);
       setIsAdding(false);
     }
@@ -80,7 +86,7 @@ export const EngineEditor = observer(() => {
     setScheduleType('daily');
     setSpecificDays([]);
     setCategory('');
-    setCategoryColor('#94A3B8');
+    setCategoryColor(DEFAULT_CATEGORY_COLOR);
     setIsCustomCategory(false);
     setCustomCategoryName('');
     setEditingId(null);
@@ -97,7 +103,9 @@ export const EngineEditor = observer(() => {
       return;
     }
 
-    const finalCategory = isCustomCategory ? customCategoryName.trim().toUpperCase() : category.toUpperCase();
+    const finalCategory = isCustomCategory
+      ? customCategoryName.trim().toUpperCase()
+      : category.toUpperCase();
     const finalColor = categoryColor;
 
     const updates = {
@@ -110,7 +118,15 @@ export const EngineEditor = observer(() => {
     };
 
     if (isAdding) {
-      appActions.addHabit(title, emoji, scheduleType, specificDays, Date.now(), updates.category, updates.categoryColor);
+      appActions.addHabit(
+        title,
+        emoji,
+        scheduleType,
+        specificDays,
+        Date.now(),
+        updates.category,
+        updates.categoryColor,
+      );
     } else if (editingId) {
       appActions.updateHabit(editingId, updates);
     }
@@ -133,61 +149,27 @@ export const EngineEditor = observer(() => {
         + NEW HABIT
       </BrutalistButton>
       {habits.map((habit) => (
-        <Swipeable
+        <EntityRow
           key={habit.id}
-          containerStyle={{ marginBottom: 8 }}
-          renderRightActions={() => (
-            <View style={stylesheet.swipeActionContainer}>
-              <TouchableOpacity
-                style={[stylesheet.swipeActionButton, { backgroundColor: theme.colors.warning }]}
-                onPress={() => handleEdit(habit.id)}
-              >
-                <Typography variant="caption" style={{ color: theme.colors.background, fontWeight: 'bold' }}>
-                  EDIT
-                </Typography>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[stylesheet.swipeActionButton, { backgroundColor: theme.colors.danger }]}
-                onPress={() => setDeletingId(habit.id)}
-              >
-                <Typography variant="caption" style={{ color: theme.colors.background, fontWeight: 'bold' }}>
-                  DEL
-                </Typography>
-              </TouchableOpacity>
-            </View>
-          )}
+          title={habit.title}
+          detail={getScheduleLabel(habit.scheduleType, habit.specificDays)}
+          emoji={habit.emoji || '⚡'}
+          onEdit={() => handleEdit(habit.id)}
+          onDelete={() => setDeletingId(habit.id)}
         >
-          <BrutalistCard
-            backgroundColor={theme.colors.background}
-            style={{ marginVertical: 0 }}
-          >
-            <View style={stylesheet.listItemRow}>
-              <View style={stylesheet.listItemContent}>
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: 2 }}>
-                  <Typography style={{ marginRight: 6 }}>{habit.emoji || '⚡'}</Typography>
-                  <Typography variant="bodyBold" style={{ flex: 1, flexWrap: 'wrap' }}>
-                    {habit.title}
-                  </Typography>
-                </View>
-                <Typography variant="caption" style={{ color: theme.colors.textMuted }}>
-                  HOW OFTEN:{' '}
-                  {habit.scheduleType === 'alternate_days'
-                    ? 'EVERY OTHER DAY'
-                    : habit.scheduleType === 'specific_days'
-                      ? 'CHOOSE DAYS'
-                      : 'EVERY DAY'}
-                </Typography>
-                {habit.category && (
-                  <View style={[stylesheet.categoryBadge, { backgroundColor: habit.categoryColor || '#94A3B8' }]}>
-                    <Typography variant="caption" style={{ color: '#000000', fontSize: 10, fontWeight: 'bold' }}>
-                      {getCategoryDisplay(habit.category)}
-                    </Typography>
-                  </View>
-                )}
-              </View>
+          {habit.category ? (
+            <View
+              style={[
+                stylesheet.categoryBadge,
+                { backgroundColor: habit.categoryColor || DEFAULT_CATEGORY_COLOR },
+              ]}
+            >
+              <Typography variant="bodyBold" style={stylesheet.categoryBadgeText}>
+                {getCategoryLabel(habit.category)}
+              </Typography>
             </View>
-          </BrutalistCard>
-        </Swipeable>
+          ) : null}
+        </EntityRow>
       ))}
 
       <BrutalistBottomSheet
@@ -199,10 +181,7 @@ export const EngineEditor = observer(() => {
         title={isAdding ? 'NEW HABIT' : 'EDIT HABIT'}
         scrollableRef={formScrollRef}
         footer={
-          <BrutalistButton
-            onPress={handleSave}
-            backgroundColor={theme.colors.success}
-          >
+          <BrutalistButton onPress={handleSave} backgroundColor={theme.colors.success}>
             SAVE
           </BrutalistButton>
         }
@@ -220,129 +199,86 @@ export const EngineEditor = observer(() => {
             placeholder="e.g. 100 PUSHUPS"
           />
 
-          <Typography variant="bodyBold" style={{ marginTop: 16, marginBottom: 8 }}>
+          <Typography variant="bodyBold" style={stylesheet.fieldLabel}>
             EMOJI ICON
           </Typography>
           <EmojiPicker selectedEmoji={emoji} onSelect={setEmoji} />
 
-          <Typography variant="bodyBold" style={{ marginTop: 16, marginBottom: 8 }}>
+          <Typography variant="bodyBold" style={stylesheet.fieldLabel}>
             CATEGORY
           </Typography>
           <View style={stylesheet.categoryGrid}>
-            {PREDEFINED_CATEGORIES.map((cat) => {
-              const isSelected = !isCustomCategory && category === cat.name;
-              return (
-                <TouchableOpacity
-                  key={cat.name}
-                  style={[
-                    stylesheet.categoryChip,
-                    { backgroundColor: isSelected ? cat.color : theme.colors.background },
-                    isSelected && { borderWidth: 3 }
-                  ]}
-                  onPress={() => {
-                    setIsCustomCategory(false);
-                    setCategory(cat.name);
-                    setCategoryColor(cat.color);
-                  }}
-                >
-                  <Typography
-                    variant="caption"
-                    style={{
-                      color: isSelected ? '#000000' : theme.colors.text,
-                      fontWeight: 'bold'
-                    }}
-                  >
-                    {cat.emoji} {cat.name}
-                  </Typography>
-                </TouchableOpacity>
-              );
-            })}
-            
-            <TouchableOpacity
-              style={[
-                stylesheet.categoryChip,
-                { backgroundColor: isCustomCategory ? categoryColor : theme.colors.background },
-                isCustomCategory && { borderWidth: 3 }
-              ]}
+            {HABIT_CATEGORIES.map((cat) => (
+              <CategoryChip
+                key={cat.name}
+                label={withEmoji(cat.emoji, cat.name)}
+                color={!isCustomCategory && category === cat.name ? cat.color : undefined}
+                onPress={() => {
+                  setIsCustomCategory(false);
+                  setCategory(cat.name);
+                  setCategoryColor(cat.color);
+                }}
+              />
+            ))}
+            <CategoryChip
+              label={withEmoji('✏️', 'CUSTOM...')}
+              color={isCustomCategory ? categoryColor : undefined}
               onPress={() => {
                 setIsCustomCategory(true);
                 if (!customCategoryName) {
-                  setCategoryColor('#4ADE80'); // default to green for custom
+                  setCategoryColor(HABIT_CATEGORIES[0].color);
                 }
               }}
-            >
-              <Typography
-                variant="caption"
-                style={{
-                  color: isCustomCategory ? '#000000' : theme.colors.text,
-                  fontWeight: 'bold'
-                }}
-              >
-                ✏️ CUSTOM...
-              </Typography>
-            </TouchableOpacity>
+            />
           </View>
 
           {isCustomCategory && (
-            <View style={{ marginTop: 4 }}>
+            <>
               <BrutalistInput
                 label="CUSTOM CATEGORY NAME"
                 value={customCategoryName}
                 onChangeText={setCustomCategoryName}
                 placeholder="e.g. MORNING ROUTINE"
               />
-              
-              <Typography variant="bodyBold" style={{ marginTop: 16, marginBottom: 8 }}>
+              <Typography variant="bodyBold" style={stylesheet.fieldLabel}>
                 SELECT CATEGORY COLOR
               </Typography>
               <View style={stylesheet.colorRow}>
-                {['#4ADE80', '#FB923C', '#38BDF8', '#E879F9', '#FBBF24', '#A78BFA', '#F472B6', '#94A3B8'].map((color) => {
-                  const isSelected = categoryColor === color;
-                  return (
-                    <TouchableOpacity
-                      key={color}
-                      style={[
-                        stylesheet.colorOption,
-                        { backgroundColor: color },
-                        isSelected && stylesheet.colorOptionSelected
-                      ]}
-                      onPress={() => setCategoryColor(color)}
-                    />
-                  );
-                })}
+                {HABIT_CATEGORIES.map(({ name, color }) => (
+                  <Pressable
+                    key={color}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${name} colour`}
+                    accessibilityState={{ selected: categoryColor === color }}
+                    style={[stylesheet.colorOption, { backgroundColor: color }]}
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      setCategoryColor(color);
+                    }}
+                  >
+                    {categoryColor === color ? (
+                      <Typography variant="bodyBold" color={theme.colors.onAccent}>
+                        ✓
+                      </Typography>
+                    ) : null}
+                  </Pressable>
+                ))}
               </View>
-            </View>
+            </>
           )}
 
-          <Typography variant="bodyBold" style={{ marginTop: 16, marginBottom: 8 }}>
+          <Typography variant="bodyBold" style={stylesheet.fieldLabel}>
             HOW OFTEN
           </Typography>
-          <View style={stylesheet.segmentedControl}>
-            {(['daily', 'alternate_days', 'specific_days'] as ScheduleType[]).map((type) => {
-              const label =
-                type === 'alternate_days'
-                  ? 'OTHER DAYS'
-                  : type === 'specific_days'
-                    ? 'CHOOSE DAYS'
-                    : 'EVERY DAY';
-              const isActive = scheduleType === type;
-              return (
-                <BrutalistButton
-                  key={type}
-                  onPress={() => setScheduleType(type)}
-                  backgroundColor={isActive ? theme.colors.warning : theme.colors.background}
-                  size="sm"
-                  style={{ flex: 1, marginHorizontal: 2 }}
-                >
-                  {label}
-                </BrutalistButton>
-              );
-            })}
-          </View>
+          <SegmentedControl
+            options={SCHEDULE_OPTIONS}
+            value={scheduleType}
+            onChange={setScheduleType}
+          />
 
           {scheduleType === 'specific_days' && (
             <>
-              <Typography variant="bodyBold" style={{ marginTop: 16, marginBottom: 8 }}>
+              <Typography variant="bodyBold" style={stylesheet.fieldLabel}>
                 SELECT DAYS
               </Typography>
               <DayPicker selectedDays={specificDays} onChange={setSpecificDays} />
@@ -351,33 +287,42 @@ export const EngineEditor = observer(() => {
         </ScrollView>
       </BrutalistBottomSheet>
 
-      <BrutalistBottomSheet
+      <ConfirmDeleteSheet
         visible={deletingId !== null}
-        onClose={() => setDeletingId(null)}
-        title="CONFIRM DELETION"
-      >
-        <View style={stylesheet.formContainer}>
-          <Typography variant="body" style={{ marginBottom: 20 }}>
-            Are you sure you want to delete this habit? This action cannot be undone.
-          </Typography>
-          <View style={stylesheet.formActions}>
-            <BrutalistButton
-              onPress={() => setDeletingId(null)}
-              backgroundColor={theme.colors.paper}
-              style={{ flex: 1 }}
-            >
-              CANCEL
-            </BrutalistButton>
-            <BrutalistButton
-              onPress={() => deletingId && confirmDelete(deletingId)}
-              backgroundColor={theme.colors.danger}
-              style={{ flex: 1 }}
-            >
-              DELETE
-            </BrutalistButton>
-          </View>
-        </View>
-      </BrutalistBottomSheet>
+        message="Are you sure you want to delete this habit? This action cannot be undone."
+        onCancel={() => setDeletingId(null)}
+        onConfirm={() => deletingId && confirmDelete(deletingId)}
+      />
     </View>
   );
 });
+
+function CategoryChip({
+  label,
+  color,
+  onPress,
+}: {
+  label: string;
+  /** Set when selected */
+  color?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!color }}
+      style={[stylesheet.categoryChip, color ? { backgroundColor: color } : null]}
+      onPress={() => {
+        triggerHaptic('selection');
+        onPress();
+      }}
+    >
+      <Typography
+        variant="bodyBold"
+        style={[stylesheet.categoryChipText, !!color && stylesheet.categoryChipTextSelected]}
+      >
+        {label}
+      </Typography>
+    </Pressable>
+  );
+}

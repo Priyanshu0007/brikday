@@ -39,7 +39,9 @@ export function BrutalistButton({
   const { theme } = useUnistyles();
 
   const finalBackgroundColor = backgroundColor || theme.colors.warning;
-  const finalTextColor = textColor || getReadableTextColor(finalBackgroundColor);
+  const finalTextColor = disabled
+    ? theme.colors.textMuted
+    : textColor || getReadableTextColor(finalBackgroundColor);
 
   const handlePress = () => {
     if (disabled || loading) return;
@@ -65,7 +67,7 @@ export function BrutalistButton({
     <View style={[stylesheet.outer, style]}>
       <View style={stylesheet.buttonOuter}>
         {/* Shadow Layer */}
-        <View style={stylesheet.shadow} />
+        {!disabled && <View style={stylesheet.shadow} />}
 
         {/* @ts-ignore */}
         <PressableBrutalist
@@ -135,7 +137,6 @@ const stylesheet = StyleSheet.create((theme) => ({
     alignItems: 'center',
   },
   disabled: {
-    opacity: 0.6,
-    backgroundColor: '#CCCCCC',
+    backgroundColor: theme.colors.paper,
   },
 }));

@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
-import { Alert, View, TouchableOpacity } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { Alert, View } from 'react-native';
 import { observer } from '@legendapp/state/react';
 import { blueprintState$, appActions } from '@/state/store';
 import { useUnistyles } from 'react-native-unistyles';
-import { Typography } from '@/ui/Typography';
-import { BrutalistCard } from '@/ui/BrutalistCard';
 import { BrutalistButton } from '@/ui/BrutalistButton';
 import { BrutalistInput } from '@/ui/BrutalistInput';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
-import { stylesheet } from './styles';
+import { ConfirmDeleteSheet } from './ConfirmDeleteSheet';
+import { EntityRow } from './EntityRow';
 
 export const BlueprintEditor = observer(() => {
   const { theme } = useUnistyles();
@@ -68,44 +66,13 @@ export const BlueprintEditor = observer(() => {
         + NEW PROJECT
       </BrutalistButton>
       {projects.map((project) => (
-        <Swipeable
+        <EntityRow
           key={project.id}
-          containerStyle={{ marginBottom: 8 }}
-          renderRightActions={() => (
-            <View style={stylesheet.swipeActionContainer}>
-              <TouchableOpacity
-                style={[stylesheet.swipeActionButton, { backgroundColor: theme.colors.warning }]}
-                onPress={() => handleEdit(project.id)}
-              >
-                <Typography variant="caption" style={{ color: theme.colors.background, fontWeight: 'bold' }}>
-                  EDIT
-                </Typography>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[stylesheet.swipeActionButton, { backgroundColor: theme.colors.danger }]}
-                onPress={() => setDeletingId(project.id)}
-              >
-                <Typography variant="caption" style={{ color: theme.colors.background, fontWeight: 'bold' }}>
-                  DEL
-                </Typography>
-              </TouchableOpacity>
-            </View>
-          )}
-        >
-          <BrutalistCard
-            backgroundColor={theme.colors.background}
-            style={{ marginVertical: 0 }}
-          >
-            <View style={stylesheet.listItemRow}>
-              <View style={stylesheet.listItemContent}>
-                <Typography variant="bodyBold">{project.title}</Typography>
-                <Typography variant="caption" style={{ color: theme.colors.textMuted }}>
-                  CATEGORY: {project.category}
-                </Typography>
-              </View>
-            </View>
-          </BrutalistCard>
-        </Swipeable>
+          title={project.title}
+          detail={`CATEGORY: ${project.category}`}
+          onEdit={() => handleEdit(project.id)}
+          onDelete={() => setDeletingId(project.id)}
+        />
       ))}
 
       <BrutalistBottomSheet
@@ -116,7 +83,7 @@ export const BlueprintEditor = observer(() => {
         }}
         title={isAdding ? 'NEW PROJECT' : 'EDIT PROJECT'}
       >
-        <View style={stylesheet.formContainer}>
+        <View>
           <BrutalistInput
             label="PROJECT TITLE"
             value={title}
@@ -139,33 +106,12 @@ export const BlueprintEditor = observer(() => {
         </View>
       </BrutalistBottomSheet>
 
-      <BrutalistBottomSheet
+      <ConfirmDeleteSheet
         visible={deletingId !== null}
-        onClose={() => setDeletingId(null)}
-        title="CONFIRM DELETION"
-      >
-        <View style={stylesheet.formContainer}>
-          <Typography variant="body" style={{ marginBottom: 20 }}>
-            Are you sure you want to delete this project?
-          </Typography>
-          <View style={stylesheet.formActions}>
-            <BrutalistButton
-              onPress={() => setDeletingId(null)}
-              backgroundColor={theme.colors.paper}
-              style={{ flex: 1 }}
-            >
-              CANCEL
-            </BrutalistButton>
-            <BrutalistButton
-              onPress={() => deletingId && confirmDelete(deletingId)}
-              backgroundColor={theme.colors.danger}
-              style={{ flex: 1 }}
-            >
-              DELETE
-            </BrutalistButton>
-          </View>
-        </View>
-      </BrutalistBottomSheet>
+        message="Are you sure you want to delete this project?"
+        onCancel={() => setDeletingId(null)}
+        onConfirm={() => deletingId && confirmDelete(deletingId)}
+      />
     </View>
   );
 });

@@ -22,7 +22,7 @@ export function AnimatedDot({ index, activeIndex }: AnimatedDotProps) {
     const width = interpolate(activeIndex.value, inputRange, [10, 28, 10], Extrapolation.CLAMP);
     const bgColor = interpolateColor(activeIndex.value, inputRange, [
       theme.colors.textMuted,
-      theme.colors.border,
+      theme.colors.text,
       theme.colors.textMuted,
     ]);
     return { width, backgroundColor: bgColor };

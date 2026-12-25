@@ -12,11 +12,12 @@ import { SpaceMono_400Regular } from '@expo-google-fonts/space-mono';
 import { UnistylesRuntime } from 'react-native-unistyles';
 import { observer } from '@legendapp/state/react';
 
+import { Colors } from '@/constants/theme';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { setupDevMenu } from '@/state/devtool';
 import { migrateToLogSystem } from '@/state/migration';
-import { appActions, notificationState$, uiState$ } from '@/state/store';
+import { appActions, authState$, notificationState$, uiState$ } from '@/state/store';
 import * as Notifications from 'expo-notifications';
 import { requestNotificationPermissions } from '@/utils/notifications';
 
@@ -29,8 +30,18 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// Shown behind screens during transitions
+const NAVIGATION_THEMES = {
+  light: {
+    ...DefaultTheme,
+    colors: { ...DefaultTheme.colors, background: Colors.light.background },
+  },
+  dark: { ...DarkTheme, colors: { ...DarkTheme.colors, background: Colors.dark.background } },
+};
+
 export default observer(function TabLayout() {
   const colorScheme = useColorScheme();
+  const isLoggedIn = authState$.status.get() === 'authenticated';
   const userTheme = uiState$.theme.get() || 'system';
 
   const activeTheme =
@@ -87,11 +98,19 @@ export default observer(function TabLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider value={activeTheme === 'dark' ? DarkTheme : DefaultTheme}>
+      <ThemeProvider value={NAVIGATION_THEMES[activeTheme]}>
         <StatusBar barStyle={barStyle} />
         {/* Android's splash screen resets the bar to the system theme when it closes */}
         <AnimatedSplashOverlay onFinish={() => StatusBar.setBarStyle(barStyle)} />
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          {/* Logging out closes these and returns to index, which shows the login screen */}
+          <Stack.Protected guard={isLoggedIn}>
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="editor" />
+            <Stack.Screen name="vault/[id]" />
+          </Stack.Protected>
+        </Stack>
       </ThemeProvider>
     </GestureHandlerRootView>
   );

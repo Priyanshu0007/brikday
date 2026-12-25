@@ -1,23 +1,30 @@
 import React, { useState, useRef } from 'react';
-import { View, ScrollView, Alert, Pressable, Text } from 'react-native';
+import { View, ScrollView, Alert } from 'react-native';
 import { observer } from '@legendapp/state/react';
 import { useUnistyles } from 'react-native-unistyles';
 import { Redirect } from 'expo-router';
-import { goBack } from '@/utils/navigation';
-import { formatAmount, parseAmount } from '@/utils/number';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { parseAmount } from '@/utils/number';
+import { Screen } from '@/ui/Screen';
 import { appActions, vaultState$, userState$, vaultCelebration$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
 import { Typography } from '@/ui/Typography';
+import { BackButton } from '@/ui/BackButton';
+import { ProgressBar } from '@/ui/ProgressBar';
+import { SegmentedControl } from '@/ui/SegmentedControl';
 import { BrutalistButton } from '@/ui/BrutalistButton';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
 import { BrutalistInput } from '@/ui/BrutalistInput';
+import { GoalAmount } from './GoalAmount';
 import { GoalHistoryList } from './GoalHistoryList';
 import { VaultSimulator } from './VaultSimulator';
 import { stylesheet } from './styles';
 import { ConfettiOverlay } from '@/ui/ConfettiOverlay';
-import { PressableScale } from 'pressto';
 import { PagerView, type PagerViewHandle } from '@/ui/PagerView';
+
+const TABS = [
+  { value: 'history', label: 'HISTORY' },
+  { value: 'simulate', label: 'SIMULATE' },
+] as const;
 
 export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
   const { theme } = useUnistyles();
@@ -40,6 +47,7 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
 
   const progress = target > 0 ? saved / target : 0;
   const percentage = Math.round(progress * 100);
+  const isReached = target > 0 && saved >= target;
 
   const currencyCode = userState$.currencyCode.get() || 'USD';
   const currencySymbol = getCurrencySymbol(currencyCode);
@@ -63,15 +71,10 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
   };
 
   return (
-    <SafeAreaView style={stylesheet.detailContainer} edges={['top', 'bottom']}>
+    <Screen edges={['top', 'bottom']}>
       {/* Header */}
       <View style={stylesheet.detailHeader}>
-        <PressableScale
-          onPress={() => goBack()}
-          style={stylesheet.backButton}
-        >
-          <Typography variant="bodyBold">◀ BACK</Typography>
-        </PressableScale>
+        <BackButton />
         <Typography variant="h3" uppercase style={stylesheet.detailTitle} numberOfLines={2}>
           {title}
         </Typography>
@@ -79,43 +82,32 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
 
       {/* Progress Section */}
       <View style={stylesheet.detailProgressContainer}>
-        <View style={stylesheet.sliderHeader}>
-          <Typography variant="h2">{percentage}%</Typography>
-          <Typography variant="mono" style={stylesheet.savedCaption}>
-            <Text style={{ fontFamily: theme.fonts.body }}>{currencySymbol}</Text>
-            {formatAmount(saved)} /{' '}
-            <Text style={{ fontFamily: theme.fonts.body }}>{currencySymbol}</Text>
-            {formatAmount(target)} SAVED
+        <View style={stylesheet.detailAmountRow}>
+          <View style={stylesheet.detailAmount}>
+            <GoalAmount saved={saved} target={target} currencySymbol={currencySymbol} />
+          </View>
+          <Typography
+            variant="mono"
+            style={[stylesheet.percentBadge, isReached && stylesheet.percentBadgeReached]}
+          >
+            {percentage}%
           </Typography>
         </View>
-        <View style={stylesheet.staticTrackContainer}>
-          <View style={stylesheet.track}>
-            <View style={[stylesheet.progressFill, { width: `${Math.min(percentage, 100)}%` }]} />
-          </View>
-        </View>
-      </View>
-
-      {/* Tabs */}
-      <View style={stylesheet.detailTabBar}>
-        {['HISTORY', 'SIMULATE'].map((tab, idx) => (
-          <Pressable
-            key={tab}
-            onPress={() => {
-              setActiveIndex(idx);
-              pagerRef.current?.setPage(idx);
-            }}
-            style={[stylesheet.detailTab, activeIndex === idx && stylesheet.detailTabActive]}
-          >
-            <Typography
-              variant="mono"
-              style={
-                activeIndex === idx ? stylesheet.detailTabTextActive : stylesheet.detailTabText
-              }
-            >
-              {tab}
-            </Typography>
-          </Pressable>
-        ))}
+        <ProgressBar
+          value={progress}
+          height={20}
+          color={isReached ? theme.colors.success : theme.colors.warning}
+        />
+        <SegmentedControl
+          options={TABS}
+          value={TABS[activeIndex].value}
+          onChange={(tab) => {
+            const index = TABS.findIndex((t) => t.value === tab);
+            setActiveIndex(index);
+            pagerRef.current?.setPage(index);
+          }}
+          style={stylesheet.detailTabs}
+        />
       </View>
 
       {/* Content */}
@@ -142,9 +134,7 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
           backgroundColor={theme.colors.success}
           size="lg"
         >
-          <Typography variant="h3" color={theme.colors.onAccent}>
-            + ADD MONEY
-          </Typography>
+          + ADD MONEY
         </BrutalistButton>
       </View>
 
@@ -193,6 +183,6 @@ export const GoalDetailScreen = observer(({ goalId }: { goalId: string }) => {
         onComplete={() => vaultCelebration$.set(null)}
         text={`🎉 GOAL REACHED: ${celebration?.title || ''}`}
       />
-    </SafeAreaView>
+    </Screen>
   );
 });

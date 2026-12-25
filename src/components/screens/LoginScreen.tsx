@@ -1,29 +1,35 @@
 import React, { useState } from 'react';
-import { View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { Alert, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { Typography } from '@/ui/Typography';
 import { BrutalistInput } from '@/ui/BrutalistInput';
 import { BrutalistButton } from '@/ui/BrutalistButton';
-import { appActions } from '@/state/store';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { appActions, userState$ } from '@/state/store';
+import { Screen } from '@/ui/Screen';
 
 export function LoginScreen() {
-  const [username, setUsername] = useState('SDE-1, React Native');
-  const [password, setPassword] = useState('********');
+  const [username, setUsername] = useState(userState$.username.peek());
 
   const { theme } = useUnistyles();
 
   const handleLogin = () => {
+    if (!username.trim()) {
+      Alert.alert('Name Needed', 'Please enter your username.');
+      return;
+    }
     appActions.login(username);
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <Screen>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardView}
       >
-        <ScrollView contentContainerStyle={styles.scrollContent}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
           <View style={styles.container}>
             {/* Branding Header */}
             <View style={styles.header}>
@@ -37,9 +43,9 @@ export function LoginScreen() {
 
             {/* Stark Credentials Form Card */}
             <View style={styles.formContainer}>
-              <View style={styles.securityWarningCard}>
-                <Typography variant="mono" style={styles.warningText} color="#FFFFFF">
-                  [NOTE]: LOGGING IN STARTS YOUR JOURNEY.
+              <View style={styles.noteCard}>
+                <Typography variant="mono" style={styles.noteText} color={theme.colors.onAccent}>
+                  [NOTE]: YOUR DATA IS STILL SAVED ON THIS DEVICE.
                 </Typography>
               </View>
 
@@ -49,15 +55,8 @@ export function LoginScreen() {
                 onChangeText={setUsername}
                 placeholder="Enter username..."
                 autoCapitalize="none"
-              />
-
-              <BrutalistInput
-                label="PASSWORD"
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Enter password..."
-                secureTextEntry
-                autoCapitalize="none"
+                returnKeyType="go"
+                onSubmitEditing={handleLogin}
               />
 
               <BrutalistButton
@@ -78,15 +77,11 @@ export function LoginScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create((theme) => ({
-  safeArea: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
   keyboardView: {
     flex: 1,
   },
@@ -95,59 +90,44 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: 'center',
   },
   container: {
-    flex: 1,
-    paddingHorizontal: 20,
-    justifyContent: 'space-between',
-    alignItems: 'center',
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
-    paddingVertical: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
   },
   header: {
-    alignItems: 'center',
-    marginTop: 40,
     marginBottom: 20,
   },
   title: {
-    fontSize: 34,
-    lineHeight: 38,
-    color: theme.colors.text,
-    textAlign: 'center',
+    fontSize: 44,
+    lineHeight: 50,
+    letterSpacing: -1,
   },
   subtitle: {
     color: theme.colors.textMuted,
-    fontSize: 10,
-    marginTop: 6,
-    textAlign: 'center',
   },
   formContainer: {
-    width: '100%',
     gap: 12,
   },
-  securityWarningCard: {
-    backgroundColor: theme.colors.danger,
+  noteCard: {
+    backgroundColor: theme.colors.warning,
     borderWidth: theme.borderWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
     padding: 12,
-    marginBottom: 8,
   },
-  warningText: {
-    fontSize: 11,
-    lineHeight: 15,
+  noteText: {
+    fontSize: 12,
+    lineHeight: 17,
   },
   button: {
-    marginTop: 12,
+    marginTop: 4,
   },
   footer: {
-    marginTop: 40,
-    marginBottom: 20,
+    marginTop: 24,
   },
   disclaimer: {
-    textAlign: 'center',
-    fontSize: 10,
-    lineHeight: 14,
     color: theme.colors.textMuted,
   },
 }));

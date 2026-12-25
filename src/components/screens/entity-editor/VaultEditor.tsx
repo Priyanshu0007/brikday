@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import { Alert, View, TouchableOpacity } from 'react-native';
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { Alert, View } from 'react-native';
 import { observer } from '@legendapp/state/react';
 import { vaultState$, appActions, userState$ } from '@/state/store';
 import { getCurrencySymbol } from '@/constants/currency';
 import { formatAmount, parseAmount } from '@/utils/number';
 import { useUnistyles } from 'react-native-unistyles';
-import { Typography } from '@/ui/Typography';
-import { BrutalistCard } from '@/ui/BrutalistCard';
 import { BrutalistButton } from '@/ui/BrutalistButton';
 import { BrutalistInput } from '@/ui/BrutalistInput';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
-import { stylesheet } from './styles';
+import { ConfirmDeleteSheet } from './ConfirmDeleteSheet';
+import { EntityRow } from './EntityRow';
 
 export const VaultEditor = observer(() => {
   const { theme } = useUnistyles();
@@ -78,45 +76,13 @@ export const VaultEditor = observer(() => {
         + NEW SAVINGS GOAL
       </BrutalistButton>
       {goals.map((goal) => (
-        <Swipeable
+        <EntityRow
           key={goal.id}
-          containerStyle={{ marginBottom: 8 }}
-          renderRightActions={() => (
-            <View style={stylesheet.swipeActionContainer}>
-              <TouchableOpacity
-                style={[stylesheet.swipeActionButton, { backgroundColor: theme.colors.warning }]}
-                onPress={() => handleEdit(goal.id)}
-              >
-                <Typography variant="caption" style={{ color: theme.colors.background, fontWeight: 'bold' }}>
-                  EDIT
-                </Typography>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[stylesheet.swipeActionButton, { backgroundColor: theme.colors.danger }]}
-                onPress={() => setDeletingId(goal.id)}
-              >
-                <Typography variant="caption" style={{ color: theme.colors.background, fontWeight: 'bold' }}>
-                  DEL
-                </Typography>
-              </TouchableOpacity>
-            </View>
-          )}
-        >
-          <BrutalistCard
-            backgroundColor={theme.colors.background}
-            style={{ marginVertical: 0 }}
-          >
-            <View style={stylesheet.listItemRow}>
-              <View style={stylesheet.listItemContent}>
-                <Typography variant="bodyBold">{goal.title}</Typography>
-                <Typography variant="caption" style={{ color: theme.colors.textMuted }}>
-                  TARGET: {currencySymbol}
-                  {formatAmount(goal.target)}
-                </Typography>
-              </View>
-            </View>
-          </BrutalistCard>
-        </Swipeable>
+          title={goal.title}
+          detail={`TARGET: ${currencySymbol}${formatAmount(goal.target)}`}
+          onEdit={() => handleEdit(goal.id)}
+          onDelete={() => setDeletingId(goal.id)}
+        />
       ))}
 
       <BrutalistBottomSheet
@@ -127,7 +93,7 @@ export const VaultEditor = observer(() => {
         }}
         title={isAdding ? 'NEW SAVINGS GOAL' : 'EDIT SAVINGS GOAL'}
       >
-        <View style={stylesheet.formContainer}>
+        <View>
           <BrutalistInput
             label="GOAL NAME"
             value={title}
@@ -151,33 +117,12 @@ export const VaultEditor = observer(() => {
         </View>
       </BrutalistBottomSheet>
 
-      <BrutalistBottomSheet
+      <ConfirmDeleteSheet
         visible={deletingId !== null}
-        onClose={() => setDeletingId(null)}
-        title="CONFIRM DELETION"
-      >
-        <View style={stylesheet.formContainer}>
-          <Typography variant="body" style={{ marginBottom: 20 }}>
-            Are you sure you want to delete this savings goal?
-          </Typography>
-          <View style={stylesheet.formActions}>
-            <BrutalistButton
-              onPress={() => setDeletingId(null)}
-              backgroundColor={theme.colors.paper}
-              style={{ flex: 1 }}
-            >
-              CANCEL
-            </BrutalistButton>
-            <BrutalistButton
-              onPress={() => deletingId && confirmDelete(deletingId)}
-              backgroundColor={theme.colors.danger}
-              style={{ flex: 1 }}
-            >
-              DELETE
-            </BrutalistButton>
-          </View>
-        </View>
-      </BrutalistBottomSheet>
+        message="Are you sure you want to delete this savings goal?"
+        onCancel={() => setDeletingId(null)}
+        onConfirm={() => deletingId && confirmDelete(deletingId)}
+      />
     </View>
   );
 });

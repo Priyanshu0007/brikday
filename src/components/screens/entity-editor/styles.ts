@@ -1,40 +1,16 @@
 import { StyleSheet } from 'react-native-unistyles';
 
 export const stylesheet = StyleSheet.create((theme) => ({
-  modalContainer: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 4,
-    borderBottomColor: theme.colors.text,
-    backgroundColor: theme.colors.background,
-  },
-  tabsContainer: {
-    flexDirection: 'row',
-    borderBottomWidth: 2,
-    borderBottomColor: theme.colors.border,
-    backgroundColor: theme.colors.paper,
-  },
-  tab: {
-    flex: 1,
+    paddingHorizontal: 16,
     paddingVertical: 12,
-    alignItems: 'center',
-    borderRightWidth: 2,
-    borderRightColor: theme.colors.border,
   },
-  tabActive: {
-    backgroundColor: theme.colors.text,
-  },
-  tabText: {
-    color: theme.colors.text,
-  },
-  tabTextActive: {
-    color: theme.colors.background,
+  tabs: {
+    alignSelf: 'auto',
+    marginHorizontal: 16,
   },
   content: {
     flex: 1,
@@ -43,111 +19,91 @@ export const stylesheet = StyleSheet.create((theme) => ({
     padding: 16,
     paddingBottom: 40,
   },
-  listItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  listItemContent: {
-    flex: 1,
-  },
-  listItemActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
   formContainer: {
-    backgroundColor: 'transparent',
-    paddingVertical: 10,
-    marginBottom: 4,
+    paddingTop: 8,
+    paddingBottom: 28,
+  },
+  fieldLabel: {
+    marginTop: 16,
+    marginBottom: 8,
+    fontSize: 13,
   },
   formActions: {
     flexDirection: 'row',
     gap: 12,
     marginTop: 20,
   },
-  segmentedControl: {
-    flexDirection: 'row',
-    marginBottom: 12,
+  formAction: {
+    flex: 1,
   },
   dayPickerContainer: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
   },
   dayButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    flex: 1,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 2,
-    borderColor: theme.colors.text,
-    borderRadius: 4,
-    backgroundColor: theme.colors.background,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius,
+    backgroundColor: theme.colors.card,
   },
   dayButtonSelected: {
-    backgroundColor: theme.colors.text,
+    backgroundColor: theme.colors.warning,
   },
   dayText: {
-    fontWeight: 'bold',
-    color: theme.colors.text,
+    fontFamily: theme.fonts.bodyBold,
+    fontSize: 12,
   },
   dayTextSelected: {
-    color: theme.colors.background,
-  },
-  swipeActionContainer: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    paddingLeft: 8,
-    paddingBottom: 4, // Align with card shadow offset
-    gap: 8,
-  },
-  swipeActionButton: {
-    aspectRatio: 1, // Make it perfectly square based on its height
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: theme.borderRadius,
-    borderWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
+    color: theme.colors.onAccent,
   },
   categoryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 8,
-    marginBottom: 16,
   },
   categoryChip: {
+    minHeight: 40,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderWidth: theme.borderWidth,
+    justifyContent: 'center',
+    borderWidth: 2,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: theme.colors.card,
+  },
+  categoryChipText: {
+    fontSize: 13,
+  },
+  categoryChipTextSelected: {
+    color: theme.colors.onAccent,
   },
   colorRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginTop: 8,
-    marginBottom: 16,
+    justifyContent: 'space-between',
   },
   colorOption: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: theme.borderWidth,
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.borderRadius,
+    borderWidth: 2,
     borderColor: theme.colors.border,
-  },
-  colorOptionSelected: {
-    transform: [{ scale: 1.15 }],
-    borderColor: theme.colors.text,
   },
   categoryBadge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 1,
     borderWidth: 2,
     borderColor: theme.colors.border,
-    borderRadius: 4,
-    marginTop: 4,
+    borderRadius: theme.borderRadius,
+    marginTop: 6,
+  },
+  categoryBadgeText: {
+    fontSize: 11,
+    color: theme.colors.onAccent,
   },
 }));

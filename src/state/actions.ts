@@ -17,7 +17,12 @@ import {
   Insight,
 } from './types';
 import { OnboardingHabitOption } from './hardcoded-data/onboarding-habits';
-import { getLocalDateString, isHabitActiveOnDate, getWeekDates } from '@/utils/date';
+import {
+  getLocalDateString,
+  getWeekDates,
+  isHabitActiveOnDate,
+  parseLocalDateString,
+} from '@/utils/date';
 import {
   cancelAllScheduled,
   requestNotificationPermissions,
@@ -41,21 +46,37 @@ export interface OnboardingV2Config {
 // Reschedules run one after another; overlapping runs would schedule reminders twice
 let notificationQueue: Promise<void> = Promise.resolve();
 
-// Whether the pending streak alerts leave out tonight because everything is done
-let streakAlertSkipsToday = false;
+const isAnyHabitScheduled = (date: Date) =>
+  (habitTemplates$.get() || []).some((t) => t && isHabitActiveOnDate(t, date));
 
-/** Writes the in-memory log for today to storage and keeps tonight's streak alert in sync. */
+const STREAK_ALERT_DAYS = 7;
+
+/** The coming days on which the streak can break: something is scheduled and not all done yet. */
+const getStreakAlertDays = (): Date[] => {
+  const now = new Date();
+  return Array.from(
+    { length: STREAK_ALERT_DAYS },
+    (_, day) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + day),
+  ).filter((date, day) => {
+    const log = day === 0 ? readLog(getLocalDateString(now)) : null;
+    return log ? log.entries.some((e) => !e.completed) : isAnyHabitScheduled(date);
+  });
+};
+
+// Days covered by the pending streak alerts, to reschedule only when they change
+let scheduledAlertDays = '';
+
+const syncStreakAlert = () => {
+  if (!notificationState$.streakAlert.enabled.peek()) return;
+  if (getStreakAlertDays().join() !== scheduledAlertDays) appActions.rescheduleNotifications();
+};
+
+/** Writes the in-memory log for today to storage and keeps the streak alert in sync. */
 const persistTodayLog = () => {
   const log = todayLog$.get();
   if (!log) return;
   mmkvStorage.set(`log:${log.date}`, JSON.stringify(log));
-
-  if (
-    notificationState$.streakAlert.enabled.peek() &&
-    appActions.isAllCompletedToday() !== streakAlertSkipsToday
-  ) {
-    appActions.rescheduleNotifications();
-  }
+  syncStreakAlert();
 };
 
 /** Adds or removes a habit in today's log after its details or schedule changed. */
@@ -153,14 +174,17 @@ export const appActions = {
   },
   login(username: string) {
     if (username.trim()) {
-      userState$.username.set(username);
+      userState$.username.set(username.trim());
     }
     userState$.isLoggedIn.set(true);
     authState$.status.set('authenticated');
+    this.rescheduleNotifications();
   },
+  /** Locks the app behind the login screen. All data stays on the device. */
   logout() {
     userState$.isLoggedIn.set(false);
     authState$.status.set('login');
+    this.rescheduleNotifications();
   },
   loadTodayLog() {
     const todayStr = getLocalDateString();
@@ -266,6 +290,7 @@ export const appActions = {
     };
     habitTemplates$.push(newHabit);
     syncHabitWithTodayLog(newHabit);
+    syncStreakAlert();
   },
   updateHabit(id: string, updates: Partial<Omit<HabitTemplate, 'id'>>) {
     const habit = habitTemplates$.find((h) => h.id.get() === id);
@@ -281,6 +306,7 @@ export const appActions = {
       if ('categoryColor' in updates) habit.categoryColor.set(updates.categoryColor);
 
       syncHabitWithTodayLog(habit.get());
+      syncStreakAlert();
     }
   },
   deleteHabit(id: string) {
@@ -299,6 +325,7 @@ export const appActions = {
         persistTodayLog();
       }
     }
+    syncStreakAlert();
   },
   isHabitNeglected(habitId: string): boolean {
     const date = new Date();
@@ -310,23 +337,28 @@ export const appActions = {
     const entry = yesterdayLog.entries.find((e) => e.habitId === habitId);
     return entry ? !entry.completed : false;
   },
-  /** Consecutive fully completed days. Today counts once it is complete, but never breaks a streak. */
+  /**
+   * Consecutive days on which every scheduled habit was completed. Days with nothing scheduled
+   * are skipped, and today counts once it is complete but never breaks a streak.
+   */
   calculateStreak(): number {
     let streak = this.isAllCompletedToday() ? 1 : 0;
-    let date = new Date();
+    const firstDay = Math.min(...(habitTemplates$.get() || []).map((t) => t?.startDate ?? Infinity));
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
     date.setDate(date.getDate() - 1);
 
     while (true) {
-      const dateStr = getLocalDateString(date);
-      const log = readLog(dateStr);
+      const log = readLog(getLocalDateString(date));
 
-      if (!log) break;
-      if (log.entries.length === 0) break;
+      if (log) {
+        if (log.entries.some((e) => !e.completed)) break;
+        if (log.entries.length > 0) streak++;
+      } else if (date.getTime() < firstDay || isAnyHabitScheduled(date)) {
+        // Either there is no earlier history, or the app was not opened on a scheduled day
+        break;
+      }
 
-      const allCompleted = log.entries.every((e) => e.completed);
-      if (!allCompleted) break;
-
-      streak++;
       date.setDate(date.getDate() - 1);
     }
 
@@ -498,9 +530,10 @@ export const appActions = {
       project.neglected.set(!project.neglected.get());
     }
   },
-  updateProfile(username: string, role: string) {
+  updateProfile(username: string, role: string, avatarEmoji?: string) {
     if (username.trim()) userState$.username.set(username.trim());
     if (role.trim()) userState$.role.set(role.trim());
+    if (avatarEmoji) userState$.avatarEmoji.set(avatarEmoji);
   },
   updateCurrency(code: string) {
     userState$.currencyCode.set(code);
@@ -526,6 +559,7 @@ export const appActions = {
   rescheduleNotifications(): Promise<void> {
     const run = async () => {
       await cancelAllScheduled();
+      if (authState$.status.peek() === 'login') return; // Logged out
       const { morningReminder, eveningRecap, streakAlert } = notificationState$.get();
 
       if (morningReminder.enabled) {
@@ -535,8 +569,9 @@ export const appActions = {
         await scheduleEveningRecap(eveningRecap.hour, eveningRecap.minute);
       }
       if (streakAlert.enabled) {
-        streakAlertSkipsToday = this.isAllCompletedToday();
-        await scheduleStreakAlert(streakAlertSkipsToday);
+        const days = getStreakAlertDays();
+        scheduledAlertDays = days.join();
+        await scheduleStreakAlert(days);
       }
     };
 
@@ -753,7 +788,10 @@ export const appActions = {
       for (let i = 1; i < 30; i++) {
         const dStr = last30Days[i];
         const log = readLog(dStr);
-        if (!log) break;
+        if (!log) {
+          if (isHabitActiveOnDate(t, parseLocalDateString(dStr))) break; // Missed
+          continue;
+        }
         const entry = log.entries.find(e => e.habitId === t.id);
         if (!entry) continue; // Not scheduled that day
         

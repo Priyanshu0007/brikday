@@ -2,32 +2,23 @@ import { appActions, blueprintState$ } from '@/state/store';
 import { BrutalistButton } from '@/ui/BrutalistButton';
 import { BrutalistCard } from '@/ui/BrutalistCard';
 import { BrutalistInput } from '@/ui/BrutalistInput';
+import { Checkbox } from '@/ui/Checkbox';
 import { EmptyState } from '@/ui/EmptyState';
+import { ProgressBar } from '@/ui/ProgressBar';
+import { ScreenHeader } from '@/ui/ScreenHeader';
+import { SectionLabel } from '@/ui/SectionLabel';
 import { triggerHaptic } from '@/ui/haptics';
 import { Typography } from '@/ui/Typography';
 import { observer } from '@legendapp/state/react';
 import { router } from 'expo-router';
-import { PressableScale } from 'pressto';
+import { PressableScale } from '@/ui/PressableScale';
 import { useRef, useState } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
-import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { Milestone } from '@/state/types';
-import { AppTheme } from '@/unistyles';
 
-const MilestoneItem = ({ m, projectId, neglected, theme }: { m: Milestone; projectId: string; neglected: boolean; theme: AppTheme }) => {
-  const animatedScale = useAnimatedStyle(
-    () => ({
-      transform: [{ scale: withTiming(m.completed ? 1 : 0, { duration: 300 }) }],
-      opacity: withTiming(m.completed ? 1 : 0, { duration: 300 }),
-    }),
-  );
-
-  const animatedTextOpacity = useAnimatedStyle(
-    () => ({
-      opacity: withTiming(m.completed ? 0.4 : 1, { duration: 300 }),
-    }),
-  );
+const MilestoneItem = ({ m, projectId }: { m: Milestone; projectId: string }) => {
+  const { theme } = useUnistyles();
 
   // The stored title is trimmed, so typing needs its own copy to allow spaces and an empty field
   const [draftTitle, setDraftTitle] = useState(m.title);
@@ -42,44 +33,37 @@ const MilestoneItem = ({ m, projectId, neglected, theme }: { m: Milestone; proje
         }}
         style={stylesheet.milestoneToggle}
       >
-        <View style={[stylesheet.checkbox, m.completed && stylesheet.checkboxChecked]}>
-          <Animated.View style={[stylesheet.checkboxInner, animatedScale]} />
-        </View>
+        <Checkbox checked={m.completed} />
       </PressableScale>
 
-      <Animated.View style={[{ flex: 1 }, animatedTextOpacity]}>
-        <TextInput
-          value={draftTitle}
-          onChangeText={(text) => {
-            setDraftTitle(text);
-            appActions.editMilestone(projectId, m.id, text);
-          }}
-          onFocus={() => {
-            titleBeforeEdit.current = m.title;
-          }}
-          onBlur={() => {
-            const finalTitle = draftTitle.trim() || titleBeforeEdit.current;
-            setDraftTitle(finalTitle);
-            appActions.editMilestone(projectId, m.id, finalTitle);
-          }}
-          style={[
-            stylesheet.milestoneInput,
-            m.completed && { textDecorationLine: 'line-through' },
-            { color: neglected ? '#FFFFFF' : theme.colors.text },
-          ]}
-          editable={!m.completed}
-          placeholderTextColor={theme.colors.textMuted}
-        />
-      </Animated.View>
+      <TextInput
+        value={draftTitle}
+        onChangeText={(text) => {
+          setDraftTitle(text);
+          appActions.editMilestone(projectId, m.id, text);
+        }}
+        onFocus={() => {
+          titleBeforeEdit.current = m.title;
+        }}
+        onBlur={() => {
+          const finalTitle = draftTitle.trim() || titleBeforeEdit.current;
+          setDraftTitle(finalTitle);
+          appActions.editMilestone(projectId, m.id, finalTitle);
+        }}
+        style={[stylesheet.milestoneInput, m.completed && stylesheet.milestoneInputDone]}
+        editable={!m.completed}
+        placeholderTextColor={theme.colors.textMuted}
+      />
 
       <PressableScale
         onPress={() => {
           triggerHaptic('heavy');
           appActions.deleteMilestone(projectId, m.id);
         }}
+        accessibilityLabel={`Delete ${m.title}`}
         style={stylesheet.deleteMilestoneButton}
       >
-        <Typography variant="mono" style={{ color: neglected ? '#FFFFFF' : theme.colors.danger, fontSize: 14 }}>
+        <Typography variant="mono" color={theme.colors.textMuted}>
           ✕
         </Typography>
       </PressableScale>
@@ -87,7 +71,8 @@ const MilestoneItem = ({ m, projectId, neglected, theme }: { m: Milestone; proje
   );
 };
 
-const ProjectCard = observer(({ projectId, theme }: { projectId: string; theme: AppTheme }) => {
+const ProjectCard = observer(({ projectId }: { projectId: string }) => {
+  const { theme } = useUnistyles();
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
   const project$ = blueprintState$.find((p) => p.id.get() === projectId);
   if (!project$) return null;
@@ -109,109 +94,71 @@ const ProjectCard = observer(({ projectId, theme }: { projectId: string; theme: 
     }
   };
 
-  const progressPercent = totalCount === 0 ? 0 : completedCount / totalCount;
-  const animatedProgressStyle = useAnimatedStyle(() => {
-    return {
-      width: withTiming(`${progressPercent * 100}%`, { duration: 500 }),
-    };
-  });
-
   return (
-    <BrutalistCard
-      neglected={neglected}
-      backgroundColor={theme.colors.background}
-      style={stylesheet.cardSpacing}
-    >
+    <BrutalistCard neglected={neglected}>
       <View style={stylesheet.cardHeader}>
-        <Typography
-          variant="mono"
-          style={stylesheet.categoryBadge}
-          color={neglected ? '#FFFFFF' : theme.colors.textMuted}
-        >
+        <Typography variant="mono" style={stylesheet.category} numberOfLines={1}>
           {category}
         </Typography>
-
-        <Typography
-          variant="mono"
-          style={[stylesheet.statusIndicator, neglected && stylesheet.decayText]}
-          color={neglected ? '#FFFFFF' : theme.colors.text}
-        >
-          {neglected ? '● IGNORED' : '● ACTIVE'}
-        </Typography>
+        <View style={stylesheet.status}>
+          <View
+            style={[
+              stylesheet.statusDot,
+              { backgroundColor: neglected ? theme.colors.danger : theme.colors.success },
+            ]}
+          />
+          <Typography variant="mono" style={stylesheet.statusText}>
+            {neglected ? 'IGNORED' : 'ACTIVE'}
+          </Typography>
+        </View>
       </View>
 
-      <Typography
-        variant="h3"
-        color={neglected ? '#FFFFFF' : theme.colors.text}
-        style={stylesheet.projectTitle}
-      >
-        {title}
-      </Typography>
+      <Typography variant="h3">{title}</Typography>
 
       {/* Milestones Progress */}
       {totalCount > 0 && (
         <View style={stylesheet.progressContainer}>
-          <View style={stylesheet.progressLineWrapper}>
-            <Animated.View
-              style={[
-                stylesheet.progressLineFill,
-                animatedProgressStyle,
-                { backgroundColor: theme.colors.success },
-              ]}
-            />
-          </View>
-          <Typography
-            variant="mono"
-            style={[stylesheet.progressText, neglected && { color: '#FFFFFF' }]}
-          >
+          <ProgressBar
+            value={completedCount / totalCount}
+            steps={totalCount}
+            color={theme.colors.success}
+          />
+          <Typography variant="mono" style={stylesheet.progressText}>
             {completedCount}/{totalCount} MILESTONES SECURED
           </Typography>
 
           <View style={stylesheet.milestonesList}>
             {milestones.map((m) => (
-              <MilestoneItem
-                key={m.id}
-                m={m}
-                projectId={projectId}
-                neglected={neglected}
-                theme={theme}
-              />
+              <MilestoneItem key={m.id} m={m} projectId={projectId} />
             ))}
           </View>
         </View>
       )}
 
       {/* Add Milestone Input */}
-      <View style={stylesheet.addMilestoneContainer}>
-        <BrutalistInput
-          placeholder="+ NEW MILESTONE"
-          value={newMilestoneTitle}
-          onChangeText={setNewMilestoneTitle}
-          onSubmitEditing={handleAddMilestone}
-          returnKeyType="done"
-          style={stylesheet.addMilestoneInput}
-          placeholderTextColor={theme.colors.textMuted}
-        />
-      </View>
-
-      {neglected ? (
-        <Typography variant="caption" style={{ color: '#FFD2D2', marginBottom: 12 }}>
-          {"⚠️ You haven't worked on this recently."}
-        </Typography>
-      ) : (
-        <Typography variant="caption" style={{ color: theme.colors.textMuted, marginBottom: 12 }}>
-          ✓ Doing great. Keep it up!
-        </Typography>
-      )}
+      <BrutalistInput
+        placeholder="+ NEW MILESTONE"
+        value={newMilestoneTitle}
+        onChangeText={setNewMilestoneTitle}
+        onSubmitEditing={handleAddMilestone}
+        returnKeyType="done"
+        style={stylesheet.addMilestoneInput}
+      />
 
       {/* Accountability trigger toggle button */}
-      <BrutalistButton
-        onPress={() => appActions.toggleProjectNeglect(projectId)}
-        backgroundColor={neglected ? theme.colors.success : theme.colors.danger}
-        size="sm"
-      >
-        {neglected ? 'WORK ON IT' : 'IGNORE PROJECT'}
-      </BrutalistButton>
+      <View style={stylesheet.cardFooter}>
+        <Typography variant="caption" style={stylesheet.encouragement}>
+          {neglected ? "⚠️ You haven't worked on this recently." : 'Doing great. Keep it up!'}
+        </Typography>
+        <BrutalistButton
+          onPress={() => appActions.toggleProjectNeglect(projectId)}
+          backgroundColor={neglected ? theme.colors.success : theme.colors.control}
+          size="sm"
+          style={stylesheet.neglectButton}
+        >
+          {neglected ? 'WORK ON IT' : 'IGNORE'}
+        </BrutalistButton>
+      </View>
     </BrutalistCard>
   );
 });
@@ -231,15 +178,12 @@ export const BlueprintScreen = observer(function BlueprintScreen() {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      {/* Title */}
-      <View style={stylesheet.header}>
-        <Typography variant="h2" uppercase>
-          PROJECTS
-        </Typography>
-        <Typography variant="mono" style={stylesheet.subtitle}>
-          YOUR PROJECTS AND TASKS
-        </Typography>
-      </View>
+      <ScreenHeader
+        title="PROJECTS"
+        subtitle="YOUR PROJECTS AND TASKS"
+        actionLabel="MANAGE"
+        onActionPress={() => router.push('/editor?tab=blueprint')}
+      />
 
       {projects.length === 0 ? (
         <EmptyState
@@ -247,33 +191,31 @@ export const BlueprintScreen = observer(function BlueprintScreen() {
           title="No Projects Yet"
           description="Track your side-projects, set milestones, and stay accountable. Every big thing starts with a single brick."
           ctaLabel="CREATE A PROJECT ➔"
-          onCtaPress={() => router.push('/editor')}
+          onCtaPress={() => router.push('/editor?tab=blueprint')}
         />
       ) : (
         <View style={stylesheet.kanbanLayout}>
           {/* Column 1: Neglected / Decaying */}
           {neglectedProjects.length > 0 && (
             <View style={stylesheet.column}>
-              <View style={[stylesheet.columnHeader, { backgroundColor: theme.colors.danger }]}>
-                <Typography variant="bodyBold" color="#FFFFFF" uppercase>
-                  IGNORED PROJECTS ({neglectedProjects.length})
-                </Typography>
-              </View>
+              <SectionLabel
+                label={`IGNORED PROJECTS (${neglectedProjects.length})`}
+                color={theme.colors.danger}
+              />
               {neglectedProjects.map((p) => (
-                <ProjectCard key={p.id} projectId={p.id} theme={theme} />
+                <ProjectCard key={p.id} projectId={p.id} />
               ))}
             </View>
           )}
 
           {/* Column 2: Operational */}
           <View style={stylesheet.column}>
-            <View style={[stylesheet.columnHeader, { backgroundColor: theme.colors.success }]}>
-              <Typography variant="bodyBold" color={theme.colors.onAccent} uppercase>
-                ACTIVE PROJECTS ({activeProjects.length})
-              </Typography>
-            </View>
+            <SectionLabel
+              label={`ACTIVE PROJECTS (${activeProjects.length})`}
+              color={theme.colors.success}
+            />
             {activeProjects.map((p) => (
-              <ProjectCard key={p.id} projectId={p.id} theme={theme} />
+              <ProjectCard key={p.id} projectId={p.id} />
             ))}
           </View>
         </View>
@@ -289,124 +231,97 @@ const stylesheet = StyleSheet.create((theme) => ({
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 120, // Clear bottom tab bar
-  },
-  header: {
-    marginBottom: 16,
-  },
-  subtitle: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    marginTop: 4,
+    paddingTop: 16,
+    paddingBottom: 32,
   },
   kanbanLayout: {
-    gap: 20,
+    gap: 12,
   },
   column: {
     width: '100%',
-  },
-  columnHeader: {
-    borderWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    marginBottom: 10,
-  },
-  cardSpacing: {
-    marginVertical: 6,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 12,
+    marginBottom: 4,
   },
-  categoryBadge: {
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-  statusIndicator: {
-    fontSize: 10,
-    fontWeight: 'bold',
-  },
-  decayText: {
-    fontWeight: '900',
-  },
-  projectTitle: {
-    fontSize: 18,
-    marginBottom: 6,
-  },
-  progressContainer: {
-    marginVertical: 12,
-  },
-  progressLineWrapper: {
-    height: 12,
-    borderWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-    marginBottom: 6,
-    overflow: 'hidden',
-  },
-  progressLineFill: {
-    height: '100%',
-    borderRightWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
-  },
-  progressText: {
-    fontSize: 10,
-    marginBottom: 12,
+  category: {
+    flex: 1,
+    fontSize: 12,
     color: theme.colors.textMuted,
   },
+  status: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  statusDot: {
+    width: 10,
+    height: 10,
+    borderWidth: 1.5,
+    borderColor: theme.colors.border,
+    borderRadius: 5,
+  },
+  statusText: {
+    fontSize: 12,
+  },
+  progressContainer: {
+    marginTop: 12,
+    marginBottom: 4,
+  },
+  progressText: {
+    fontSize: 12,
+    marginTop: 6,
+    marginBottom: 4,
+  },
   milestonesList: {
-    gap: 8,
+    marginRight: -8, // Lines the ✕ glyphs up with the card's right edge
   },
   milestoneItemContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
+    minHeight: 40,
   },
   milestoneToggle: {
-    padding: 2,
+    paddingVertical: 6,
   },
   milestoneInput: {
     flex: 1,
-    fontFamily: 'PlusJakartaSans-Regular',
+    fontFamily: theme.fonts.body,
     fontSize: 15,
     padding: 0, // Reset default padding
+    color: theme.colors.text,
+  },
+  milestoneInputDone: {
+    textDecorationLine: 'line-through',
+    color: theme.colors.textMuted,
   },
   deleteMilestoneButton: {
-    padding: 4,
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.background,
-    justifyContent: 'center',
+    width: 32,
+    height: 40,
     alignItems: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: theme.colors.success,
-  },
-  checkboxInner: {
-    width: 10,
-    height: 10,
-    backgroundColor: theme.colors.border,
-  },
-  milestoneCompletedText: {
-    textDecorationLine: 'line-through',
-    opacity: 0.6,
-  },
-  addMilestoneContainer: {
-    marginBottom: 16,
+    justifyContent: 'center',
   },
   addMilestoneInput: {
-    fontSize: 12,
-    fontFamily: 'SpaceMono-Regular',
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    fontSize: 13,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 4,
+  },
+  encouragement: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  neglectButton: {
+    alignSelf: 'center',
   },
 }));

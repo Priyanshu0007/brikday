@@ -23,14 +23,19 @@ export const breakpoints = {
 const sharedTheme = {
   borderWidth: 3,
   borderRadius: 4,
-  shadowOffset: { width: 4, height: 4 },
-  shadowOpacity: 1,
-  shadowRadius: 0,
 } as const;
+
+/** Hard offset shadows. `boxShadow` stays crisp on Android, where `elevation` would blur. */
+const hardShadows = (color: string) => ({
+  sm: `2px 2px 0px ${color}`,
+  md: `3px 3px 0px ${color}`,
+  lg: `4px 4px 0px ${color}`,
+});
 
 // ─── Themes ──────────────────────────────────────────────
 export const lightTheme = {
   colors: Colors.light,
+  shadows: hardShadows(Colors.light.border),
   fonts: Fonts,
   spacing: Spacing,
   ...sharedTheme,
@@ -38,6 +43,7 @@ export const lightTheme = {
 
 export const darkTheme = {
   colors: Colors.dark,
+  shadows: hardShadows(Colors.dark.border),
   fonts: Fonts,
   spacing: Spacing,
   ...sharedTheme,

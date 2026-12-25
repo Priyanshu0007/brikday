@@ -1,54 +1,28 @@
 import { SettingsScreen } from '@/components/screens/SettingsScreen';
-import { Typography } from '@/ui/Typography';
-import { goBack } from '@/utils/navigation';
-import { PressableScale } from 'pressto';
+import { BackButton } from '@/ui/BackButton';
 import { View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { Screen } from '@/ui/Screen';
+import { StyleSheet } from 'react-native-unistyles';
 
 export default function SettingsRoute() {
-  const { theme } = useUnistyles();
-
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+    <Screen edges={['top', 'left', 'right']}>
       {/* Back header */}
       <View style={styles.backHeader}>
-        {/* @ts-ignore */}
-        <PressableScale
-          onPress={() => goBack()}
-          style={[
-            styles.backButton,
-            { backgroundColor: theme.colors.paper, borderColor: theme.colors.border },
-          ]}
-        >
-          <Typography variant="bodyBold">◀ BACK</Typography>
-        </PressableScale>
+        <BackButton />
       </View>
 
       <SettingsScreen />
-    </SafeAreaView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create((theme) => ({
-  container: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
   backHeader: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderBottomWidth: theme.borderWidth,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.background,
-  },
-  backButton: {
-    alignSelf: 'flex-start',
-    borderWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    backgroundColor: theme.colors.paper,
   },
 }));

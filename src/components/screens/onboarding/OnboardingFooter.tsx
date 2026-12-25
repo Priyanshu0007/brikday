@@ -15,14 +15,22 @@ interface OnboardingFooterProps {
   validationError?: string;
 }
 
-export function OnboardingFooter({ currentPage, activeIndex, onNext, validationError }: OnboardingFooterProps) {
+export function OnboardingFooter({
+  currentPage,
+  activeIndex,
+  onNext,
+  validationError,
+}: OnboardingFooterProps) {
   const { theme } = useUnistyles();
 
   const getButtonLabel = () => {
     switch (currentPage) {
-      case 0: return "LET'S GO";
-      case TOTAL_SLIDES - 1: return "LET'S BUILD 🧱";
-      default: return 'NEXT';
+      case 0:
+        return "LET'S GO";
+      case TOTAL_SLIDES - 1:
+        return "LET'S BUILD 🧱";
+      default:
+        return 'NEXT';
     }
   };
 

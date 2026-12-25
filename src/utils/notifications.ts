@@ -49,19 +49,16 @@ export async function scheduleEveningRecap(hour: number, minute: number) {
   });
 }
 
-const STREAK_ALERT_DAYS = 7;
-
 /**
- * Schedules the 21:30 alert for the coming week. A repeating trigger cannot leave out a single
- * day, so each day is scheduled separately and today is skipped once every habit is done.
- * The week is renewed whenever the app opens.
+ * Schedules the 21:30 alert for each of the given days. A repeating trigger cannot leave out a
+ * single day, so every day gets its own. The list is renewed whenever the app opens.
  */
-export async function scheduleStreakAlert(skipToday: boolean) {
+export async function scheduleStreakAlert(days: Date[]) {
   if (Platform.OS === 'web') return;
   const now = new Date();
 
-  for (let day = skipToday ? 1 : 0; day < STREAK_ALERT_DAYS; day++) {
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, 21, 30);
+  for (const day of days) {
+    const date = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 21, 30);
     if (date <= now) continue;
 
     await Notifications.scheduleNotificationAsync({

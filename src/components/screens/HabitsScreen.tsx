@@ -1,41 +1,30 @@
-import { VoxelTower } from '@/components/ui/VoxelTower';
+import { BrickWall } from '@/components/ui/BrickWall';
+import { getCategoryLabel } from '@/constants/categories';
 import { appActions, habitTemplates$, today$, todayLog$ } from '@/state/store';
 import { BrutalistBottomSheet } from '@/ui/BrutalistBottomSheet';
 import { BrutalistButton } from '@/ui/BrutalistButton';
 import { BrutalistCard } from '@/ui/BrutalistCard';
 import { BrutalistInput } from '@/ui/BrutalistInput';
+import { Checkbox } from '@/ui/Checkbox';
 import { ConfettiOverlay } from '@/ui/ConfettiOverlay';
+import { EmojiTile } from '@/ui/EmojiTile';
+import { ScreenHeader } from '@/ui/ScreenHeader';
+import { SectionLabel } from '@/ui/SectionLabel';
 import { StrikethroughText } from '@/ui/StrikethroughText';
 import { Typography } from '@/ui/Typography';
-import { getDayName, getMonthShortName, isHabitActiveOnDate, parseLocalDateString } from '@/utils/date';
-import { AppTheme } from '@/unistyles';
+import {
+  getDayName,
+  getMonthShortName,
+  isHabitActiveOnDate,
+  parseLocalDateString,
+} from '@/utils/date';
 import { observer } from '@legendapp/state/react';
 import React from 'react';
-import { RefreshControl, ScrollView, FlatList, TouchableOpacity, View } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
+import { RefreshControl, ScrollView, FlatList, Pressable, View } from 'react-native';
+import { router } from 'expo-router';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import Swipeable, { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
-const PREDEFINED_CATEGORIES = [
-  { name: 'HEALTH', emoji: '💪', color: '#4ADE80' },
-  { name: 'WORK', emoji: '💼', color: '#FB923C' },
-  { name: 'LEARNING', emoji: '📚', color: '#38BDF8' },
-  { name: 'MINDFULNESS', emoji: '🧘', color: '#E879F9' },
-  { name: 'FITNESS', emoji: '🏃', color: '#FBBF24' },
-  { name: 'CREATIVE', emoji: '🎨', color: '#A78BFA' },
-  { name: 'FINANCE', emoji: '💰', color: '#F472B6' },
-  { name: 'OTHER', emoji: '⚡', color: '#94A3B8' },
-];
-
-const getCategoryDisplay = (name: string) => {
-  const predefined = PREDEFINED_CATEGORIES.find(c => c.name === name.toUpperCase());
-  return predefined ? `${predefined.emoji} ${name.toUpperCase()}` : name.toUpperCase();
-};
-
-const getNoteColor = (theme: AppTheme, isCompleted: boolean, isNeglected: boolean) => {
-  if (isCompleted) return theme.colors.onAccent;
-  return isNeglected ? '#FFFFFF' : theme.colors.textMuted;
-};
+const NOTE_BUTTON_WIDTH = 64;
 
 const HabitItem = observer(
   ({
@@ -47,7 +36,6 @@ const HabitItem = observer(
     onComplete?: () => void;
     onAddNote?: (id: string) => void;
   }) => {
-    const swipeableRef = React.useRef<SwipeableMethods>(null);
     const entry = todayLog$.entries.find((e) => e.habitId.peek() === habitId);
     if (!entry) return null;
 
@@ -67,44 +55,15 @@ const HabitItem = observer(
 
     const { theme } = useUnistyles();
 
-    const renderRightActions = React.useCallback(() => {
-      return (
-        <View style={styles.swipeActionContainer}>
-          <TouchableOpacity
-            style={styles.swipeActionButton}
-            onPress={() => {
-              swipeableRef.current?.close();
-              onAddNote?.(habitId);
-            }}
-          >
-            <Typography
-              variant="caption"
-              style={{ color: theme.colors.background, fontWeight: 'bold' }}
-            >
-              NOTES
-            </Typography>
-          </TouchableOpacity>
-        </View>
-      );
-    }, [habitId, onAddNote, theme]);
-
-    const tickAnimatedStyle = useAnimatedStyle(() => {
-      return {
-        opacity: withTiming(isCompleted ? 1 : 0, { duration: 200 }),
-        transform: [{ scale: withSpring(isCompleted ? 1 : 0.5) }],
-      };
-    });
+    const textColor = isCompleted ? theme.colors.onAccent : theme.colors.text;
 
     return (
-      <Swipeable
-        ref={swipeableRef}
-        renderRightActions={renderRightActions}
-        containerStyle={styles.cardSpacing}
-      >
+      <View style={styles.cardSpacing}>
         <BrutalistCard
           accentColor={isCompleted ? theme.colors.success : undefined}
           neglected={isNeglected}
           style={{ marginVertical: 0 }}
+          padding={12}
           onPress={() => {
             const wasCompleted = appActions.isAllCompletedToday();
             appActions.toggleHabit(habitId);
@@ -114,55 +73,40 @@ const HabitItem = observer(
           }}
         >
           <View style={styles.itemRow}>
-            {/* Custom styled checkbox indicator */}
-            <View style={[styles.checkbox, isCompleted && styles.checkboxChecked]}>
-              <Animated.View style={tickAnimatedStyle}>
-                <Typography
-                  variant="bodyBold"
-                  color={isCompleted ? theme.colors.background : theme.colors.text}
-                  style={styles.checkboxTick}
-                >
-                  ✓
-                </Typography>
-              </Animated.View>
-            </View>
-            <View style={styles.emojiSquare}>
-              <Typography style={styles.emojiText}>{emoji || '⚡'}</Typography>
-            </View>
+            <Checkbox checked={isCompleted} />
+            <EmojiTile emoji={emoji || '⚡'} />
 
             <View style={styles.textContainer}>
-              <StrikethroughText
-                struck={isCompleted}
-                color={isCompleted ? '#000000' : isNeglected ? '#FFFFFF' : theme.colors.text}
-              >
+              <StrikethroughText struck={isCompleted} color={textColor}>
                 {title}
               </StrikethroughText>
 
               {isNeglected && (
-                <Typography variant="caption" style={{ color: '#FFD2D2', marginTop: 2 }}>
+                <Typography variant="caption" style={styles.itemDetail}>
                   ⚠️ You missed this yesterday.
                 </Typography>
               )}
               {note ? (
-                <TouchableOpacity
-                  style={{ marginTop: 4, paddingVertical: 4 }}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    onAddNote?.(habitId);
-                  }}
-                >
-                  <Typography
-                    variant="caption"
-                    style={{ color: getNoteColor(theme, isCompleted, isNeglected) }}
-                  >
-                    📝 {note}
-                  </Typography>
-                </TouchableOpacity>
+                <Typography variant="caption" color={textColor} style={styles.itemDetail}>
+                  {note}
+                </Typography>
               ) : null}
             </View>
           </View>
         </BrutalistCard>
-      </Swipeable>
+
+        {/* Next to the card, not inside it: the card's own press would swallow the tap */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={note ? 'Edit note' : 'Add note'}
+          onPress={() => onAddNote?.(habitId)}
+          style={({ pressed }) => [styles.noteButton, pressed && styles.noteButtonPressed]}
+        >
+          <Typography variant="mono" style={[styles.noteButtonText, { color: textColor }]}>
+            {note ? '📝' : '+ NOTE'}
+          </Typography>
+        </Pressable>
+      </View>
     );
   },
 );
@@ -187,17 +131,20 @@ export const HabitsScreen = observer(function HabitsScreen() {
   const groupedEntries = (() => {
     if (!log) return [];
 
-    const groups: Record<string, {
-      category: string;
-      color: string;
-      entries: typeof log.entries;
-    }> = {};
-    
+    const groups: Record<
+      string,
+      {
+        category: string;
+        color?: string;
+        entries: typeof log.entries;
+      }
+    > = {};
+
     log.entries.forEach((entry) => {
       const template = templates.find((t) => t && t.id === entry.habitId);
       const category = template?.category || 'UNCATEGORIZED';
-      const color = template?.categoryColor || '#94A3B8';
-      
+      const color = template?.category ? template.categoryColor : undefined;
+
       if (!groups[category]) {
         groups[category] = {
           category,
@@ -207,7 +154,7 @@ export const HabitsScreen = observer(function HabitsScreen() {
       }
       groups[category].entries.push(entry);
     });
-    
+
     return Object.values(groups).sort((a, b) => {
       if (a.category === 'UNCATEGORIZED') return 1;
       if (b.category === 'UNCATEGORIZED') return -1;
@@ -240,91 +187,89 @@ export const HabitsScreen = observer(function HabitsScreen() {
     setTimeout(() => setRefreshing(false), 500);
   }, []);
 
+  const header = (
+    <ScreenHeader
+      title="HABITS"
+      subtitle="YOUR DAILY HABITS"
+      actionLabel="MANAGE"
+      onActionPress={() => router.push('/editor?tab=engine')}
+    />
+  );
+
   return (
     <View style={styles.container}>
       <ConfettiOverlay isActive={showConfetti} onComplete={() => setShowConfetti(false)} />
-      {/* Title block */}
-      <View style={styles.header}>
-        <Typography variant="h2" uppercase>
-          HABITS
-        </Typography>
-        <Typography variant="mono" style={styles.subtitle}>
-          YOUR DAILY HABITS
-        </Typography>
-      </View>
-
-      <VoxelTower />
-
       {!log ? (
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContainer}
         >
-          <BrutalistCard style={styles.emptyCard} backgroundColor={theme.colors.background}>
-            <View style={styles.emptyCardContent}>
-              {/* Sticker Badge */}
-              <View style={styles.badgeContainer}>
-                <Typography style={styles.badgeEmoji}>🧱</Typography>
+          {header}
+          <BrutalistCard>
+            <View style={styles.newDayHeader}>
+              <View style={styles.newDayBadge}>
+                <Typography style={styles.newDayEmoji}>🧱</Typography>
               </View>
-
-              {/* Date Tag */}
-              <View style={styles.dateTag}>
-                <Typography variant="mono" style={styles.dateTagText}>
+              <View style={styles.newDayTitle}>
+                <Typography variant="mono" style={styles.newDayDate}>
                   {todayStr}
                 </Typography>
-              </View>
-
-              <Typography variant="h3" uppercase style={styles.cardTitle}>
-                A New Day Begins
-              </Typography>
-              <Typography variant="body" style={styles.cardDescription}>
-                Ready to crush your goals today? Pull your latest habits and start tracking.
-              </Typography>
-
-              {/* Habit Preview Section */}
-              <View style={styles.previewSection}>
-                <Typography variant="mono" style={styles.previewTitle}>
-                  {activeToday.length > 0
-                    ? `TODAY'S BUILD LIST (${activeToday.length})`
-                    : 'NO HABITS SCHEDULED'}
+                <Typography variant="h3" uppercase>
+                  A New Day Begins
                 </Typography>
-
-                {activeToday.length > 0 ? (
-                  <View style={styles.previewGrid}>
-                    {activeToday.map((habit) => (
-                      <View key={habit.id} style={styles.habitBadge}>
-                        <Typography variant="caption" style={styles.habitBadgeBullet}>
-                          {habit.emoji || '⚡'}
-                        </Typography>
-                        <Typography variant="mono" style={styles.habitBadgeText} numberOfLines={1}>
-                          {habit.title}
-                        </Typography>
-                      </View>
-                    ))}
-                  </View>
-                ) : (
-                  <Typography variant="body" style={styles.noHabitsText}>
-                    {"You don't have any habits scheduled for today. Add templates in settings or manage them!"}
-                  </Typography>
-                )}
               </View>
-
-              <BrutalistButton
-                onPress={() => appActions.generateDailyLogIfMissing()}
-                backgroundColor={theme.colors.success}
-                style={styles.startBtn}
-                size="lg"
-              >
-                START DAY ➔
-              </BrutalistButton>
             </View>
+            <Typography variant="body" style={styles.newDayDescription}>
+              Ready to crush your goals today? Pull your latest habits and start tracking.
+            </Typography>
+            <BrutalistButton
+              onPress={() => appActions.generateDailyLogIfMissing()}
+              backgroundColor={theme.colors.success}
+              size="lg"
+            >
+              START DAY ➔
+            </BrutalistButton>
           </BrutalistCard>
+
+          <View style={styles.preview}>
+            <SectionLabel
+              label={
+                activeToday.length > 0
+                  ? `TODAY'S BUILD LIST (${activeToday.length})`
+                  : 'NO HABITS SCHEDULED'
+              }
+            />
+            {activeToday.length > 0 ? (
+              <View style={styles.previewGrid}>
+                {activeToday.map((habit) => (
+                  <View key={habit.id} style={styles.habitBadge}>
+                    <Typography style={styles.habitBadgeEmoji}>{habit.emoji || '⚡'}</Typography>
+                    <Typography variant="mono" style={styles.habitBadgeText} numberOfLines={1}>
+                      {habit.title}
+                    </Typography>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Typography variant="body" style={styles.newDayDescription}>
+                {
+                  "You don't have any habits scheduled for today. Add templates in settings or manage them!"
+                }
+              </Typography>
+            )}
+          </View>
         </ScrollView>
       ) : (
         <FlatList
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            <>
+              {header}
+              <BrickWall />
+            </>
+          }
           data={groupedEntries}
           keyExtractor={(group) => group.category}
           refreshControl={
@@ -342,33 +287,21 @@ export const HabitsScreen = observer(function HabitsScreen() {
 
             return (
               <View style={styles.categorySection}>
-                <BrutalistCard
-                  backgroundColor={group.color}
-                  style={styles.categoryHeaderCard}
+                <SectionLabel
+                  label={getCategoryLabel(group.category)}
+                  color={group.color}
+                  status={`${completedCount}/${totalCount} DONE`}
+                  collapsed={isCollapsed}
                   onPress={() => {
                     setCollapsedCategories((prev) => ({
                       ...prev,
                       [group.category]: !prev[group.category],
                     }));
                   }}
-                >
-                  <View style={styles.categoryHeaderRow}>
-                    <Typography variant="bodyBold" style={styles.categoryHeaderText}>
-                      {getCategoryDisplay(group.category)}
-                    </Typography>
-                    <View style={styles.categoryHeaderRight}>
-                      <Typography variant="mono" style={styles.categoryCount}>
-                        {completedCount}/{totalCount} DONE
-                      </Typography>
-                      <Typography variant="mono" style={styles.collapseIcon}>
-                        {isCollapsed ? '[ + ]' : '[ - ]'}
-                      </Typography>
-                    </View>
-                  </View>
-                </BrutalistCard>
+                />
 
                 {!isCollapsed && (
-                  <View style={styles.categoryHabitsContainer}>
+                  <View>
                     {group.entries.map((entry) => (
                       <HabitItem
                         key={entry.habitId}
@@ -390,7 +323,7 @@ export const HabitsScreen = observer(function HabitsScreen() {
         onClose={() => setSelectedHabitForNote(null)}
         title="HABIT NOTE"
       >
-        <View style={{ marginBottom: 24 }}>
+        <View>
           <BrutalistInput
             multiline
             placeholder="Add some details..."
@@ -414,40 +347,15 @@ export const HabitsScreen = observer(function HabitsScreen() {
 const styles = StyleSheet.create((theme) => ({
   container: {
     flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 12,
     backgroundColor: theme.colors.background,
-  },
-  header: {
-    marginBottom: 16,
-  },
-  subtitle: {
-    fontSize: 10,
-    color: theme.colors.textMuted,
-    marginTop: 4,
   },
   list: {
     flex: 1,
-    marginTop: 8,
   },
   listContent: {
-    paddingBottom: 100, // Extra space to clear tab bar
-  },
-  swipeActionContainer: {
-    width: 80,
-    justifyContent: 'center',
-    alignItems: 'stretch',
-    paddingLeft: 8,
-    paddingBottom: 4, // Align with card shadow offset
-  },
-  swipeActionButton: {
-    flex: 1,
-    backgroundColor: theme.colors.text,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: theme.borderRadius,
-    borderWidth: theme.borderWidth,
-    borderColor: theme.colors.border,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 32,
   },
   cardSpacing: {
     marginVertical: 6,
@@ -457,190 +365,94 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: 'center',
     gap: 12,
   },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderWidth: 2.5,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  checkboxChecked: {
-    backgroundColor: theme.colors.border,
-  },
-  checkboxTick: {
-    fontSize: 14,
+  itemDetail: {
+    marginTop: 2,
+    fontSize: 13,
     lineHeight: 18,
   },
-  emojiSquare: {
-    width: 28,
-    height: 28,
-    borderWidth: 2,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius,
-    backgroundColor: theme.colors.paper,
-    justifyContent: 'center',
+  noteButton: {
+    position: 'absolute',
+    top: 0,
+    bottom: 4, // The card's shadow
+    right: 4,
+    width: NOTE_BUTTON_WIDTH,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  emojiText: {
-    fontSize: 14,
+  noteButtonPressed: {
+    opacity: 0.5,
+  },
+  noteButtonText: {
+    fontSize: 12,
   },
   textContainer: {
     flex: 1,
+    marginRight: NOTE_BUTTON_WIDTH - 12,
     justifyContent: 'center',
   },
   scrollContainer: {
     flexGrow: 1,
-    paddingBottom: 100,
-  },
-  // Beautified Start Day Card styles
-  emptyCard: {
-    marginTop: 24,
-  },
-  emptyCardContent: {
-    alignItems: 'center',
-    paddingVertical: 32,
     paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 32,
   },
-  badgeContainer: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: theme.colors.warning,
-    borderWidth: 3,
-    borderColor: theme.colors.border,
-    justifyContent: 'center',
+  newDayHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 16,
-    shadowColor: theme.colors.border,
-    shadowOffset: { width: 3, height: 3 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 3,
+    gap: 14,
   },
-  badgeEmoji: {
-    fontSize: 32,
-    lineHeight: 38,
-  },
-  dateTag: {
-    backgroundColor: theme.colors.border,
-    borderRadius: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    marginBottom: 16,
-  },
-  dateTagText: {
-    color: theme.colors.background,
-    fontSize: 10,
-    fontFamily: theme.fonts.mono,
-    letterSpacing: 1,
-  },
-  cardTitle: {
-    textAlign: 'center',
-    marginBottom: 8,
-    fontSize: 20,
-  },
-  cardDescription: {
-    textAlign: 'center',
-    color: theme.colors.textMuted,
-    marginBottom: 24,
-    fontSize: 13,
-    lineHeight: 18,
-    paddingHorizontal: 8,
-  },
-  previewSection: {
-    alignSelf: 'stretch',
-    backgroundColor: theme.colors.paper,
-    borderWidth: 2,
+  newDayBadge: {
+    width: 56,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: theme.borderWidth,
     borderColor: theme.colors.border,
-    borderRadius: 4,
-    padding: 12,
-    marginBottom: 24,
+    borderRadius: theme.borderRadius,
+    backgroundColor: theme.colors.warning,
+    boxShadow: theme.shadows.md,
   },
-  previewTitle: {
-    fontSize: 10,
-    fontFamily: theme.fonts.heading,
-    fontWeight: 'bold',
-    color: theme.colors.text,
-    marginBottom: 10,
-    textAlign: 'center',
-    letterSpacing: 0.5,
+  newDayEmoji: {
+    fontSize: 28,
+  },
+  newDayTitle: {
+    flex: 1,
+  },
+  newDayDate: {
+    color: theme.colors.textMuted,
+  },
+  newDayDescription: {
+    marginTop: 14,
+    marginBottom: 16,
+  },
+  preview: {
+    marginTop: 12,
   },
   previewGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 6,
+    gap: 8,
+    marginTop: 4,
   },
   habitBadge: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.background,
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     borderWidth: 2,
     borderColor: theme.colors.border,
-    borderRadius: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    shadowColor: theme.colors.border,
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 2,
+    borderRadius: theme.borderRadius,
+    backgroundColor: theme.colors.card,
   },
-  habitBadgeBullet: {
-    fontSize: 10,
-    marginRight: 4,
+  habitBadgeEmoji: {
+    fontSize: 14,
   },
   habitBadgeText: {
-    fontSize: 9,
-    fontFamily: theme.fonts.mono,
-    fontWeight: 'bold',
-  },
-  noHabitsText: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: theme.colors.textMuted,
-  },
-  startBtn: {
-    marginTop: 8,
-    minWidth: 220,
+    flexShrink: 1,
   },
   categorySection: {
-    marginBottom: 16,
-  },
-  categoryHeaderCard: {
-    marginVertical: 4,
-  },
-  categoryHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  categoryHeaderText: {
-    fontSize: 15,
-    color: '#000000',
-    fontWeight: 'bold',
-  },
-  categoryHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  categoryCount: {
-    fontSize: 11,
-    color: '#000000',
-    fontWeight: 'bold',
-    fontFamily: theme.fonts.mono,
-  },
-  collapseIcon: {
-    fontSize: 11,
-    color: '#000000',
-    fontWeight: 'bold',
-    fontFamily: theme.fonts.mono,
-  },
-  categoryHabitsContainer: {
-    marginTop: 4,
+    marginBottom: 8,
   },
 }));

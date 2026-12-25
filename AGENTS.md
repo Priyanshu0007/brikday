@@ -56,7 +56,7 @@ src/
 │   │   ├── BlueprintScreen.tsx  # Blueprint tab — side-project tracker
 │   │   ├── LoginScreen.tsx      # Username login screen
 │   │   └── SettingsScreen.tsx   # Settings/profile screen
-│   ├── ui/                      # Shared lower-level UI components (collapsible, etc.)
+│   ├── ui/                      # Shared lower-level UI components (BrickWall, collapsible, etc.)
 │   ├── animated-icon.tsx        # Animated splash/icon component (native)
 │   ├── animated-icon.web.tsx    # Animated splash/icon component (web)
 │   ├── external-link.tsx        # External link helper component
@@ -71,6 +71,13 @@ src/
 │   ├── BrutalistBottomSheet.tsx # Bottom sheet wrapper
 │   ├── Typography.tsx           # Text component (h1/h2/h3/body/bodyBold/mono/caption)
 │   ├── StrikethroughText.tsx    # Habit title with animated strike line
+│   ├── Screen.tsx               # Safe-area page wrapper that follows theme changes
+│   ├── ScreenHeader.tsx         # Tab title, subtitle and optional action button
+│   ├── SectionLabel.tsx         # Coloured section tag with a rule
+│   ├── SegmentedControl.tsx     # Pick one of a few options (tabs, filters, theme)
+│   ├── PressableScale.tsx       # pressto's PressableScale, wired to Unistyles
+│   ├── BackButton.tsx, IconButton.tsx, BrutalistToggle.tsx, Checkbox.tsx
+│   ├── EmojiTile.tsx, EmojiPicker.tsx, ProgressBar.tsx, TimeStepper.tsx, EmptyState.tsx
 │   ├── PagerView.tsx            # Swipeable pages (`.web.tsx` shows one page at a time)
 │   └── haptics.ts               # Haptic feedback helper (wraps react-native-pulsar; no-op on web)
 ├── state/                       # All state management
@@ -94,6 +101,7 @@ src/
 │       ├── vault.ts
 │       └── blueprint.ts
 ├── constants/
+│   ├── categories.ts            # Habit categories: emoji, label, colour
 │   └── theme.ts                 # Color palettes (light/dark), fonts, spacing tokens
 ├── unistyles/
 │   └── index.ts                 # Unistyles config — breakpoints, themes, declaration merging
@@ -208,7 +216,8 @@ const { theme } = useUnistyles();
 ### Design Language: Neo-Brutalism
 
 - **Bold black borders** (`borderWidth: 3`, `borderColor: theme.colors.border`)
-- **Hard offset shadows** (4px x 4px solid, no blur — `shadowRadius: 0`, `shadowOpacity: 1`)
+- **Hard offset shadows** (solid, no blur) via `boxShadow: theme.shadows.sm | md | lg`. Do not use
+  `elevation` or `shadow*` props: Android blurs them
 - **Uppercase headings** (Typography `uppercase` prop or `.toUpperCase()` on data)
 - **Flat accent colors** — no gradients on native; use curated palette from `theme.ts`
 - **Monospace accents** for numeric data (Space Mono font)
@@ -252,12 +261,18 @@ Available types: `light | medium | heavy | soft | rigid | success | warning | er
 
 ### Pressable Animations (Pressto)
 
+- Import `PressableScale` from `@/ui/PressableScale`, not from `pressto`. Unistyles does not repaint
+  third-party components on a theme change unless they go through `withUnistyles`. For the same
+  reason use `Screen` instead of a styled `SafeAreaView`.
+- Do not nest a button inside a pressable card: the card swallows the tap. Render it as a sibling
+  on top of the card (see the note button in `HabitsScreen.tsx`).
+
 `pressto` provides two APIs used in this project:
 
 **1. `PressableScale`** — A simple scale-on-press wrapper used for tab bar items, back buttons, and lightweight interactive elements:
 
 ```tsx
-import { PressableScale } from 'pressto';
+import { PressableScale } from '@/ui/PressableScale';
 
 <PressableScale onPress={handlePress} activeScale={0.93}>
   <Typography variant="mono">Label</Typography>
@@ -294,7 +309,7 @@ The `progress` value goes from 0 → 1 on press. Keep offset at **4px** for stan
   - **Note**: Tab switching sets `uiState$.activeTab` directly in the component (a known exception to the `appActions`-only rule, since it's trivial UI state).
 - **Auth flow**: `authState$.status` drives which screen renders:
   - `'onboarding'` → OnboardingScreen (PagerView slides)
-  - `'login'` → LoginScreen _(currently bypassed in dev — routes to AppDashboard)_
+  - `'login'` → LoginScreen (after LOG OUT; there are no accounts, all data stays on the device)
   - `'authenticated'` → Main tabbed interface
 
 ---
@@ -304,7 +319,11 @@ The `progress` value goes from 0 → 1 on press. Keep offset at **4px** for stan
 - Theme preference stored in `uiState$.theme` — values: `'light' | 'dark' | 'system'`.
 - Applied in `_layout.tsx` via `UnistylesRuntime.setTheme()` — reacts to both user preference and system `colorScheme`.
 - Color tokens are in `src/constants/theme.ts` — always use `theme.colors.*` via `useUnistyles()`.
-- **Dark theme palette**: Obsidian black background, deep slate cards, neon accents (mint green, vivid gold, electric rose).
+- **Dark theme palette**: charcoal surfaces that get lighter as they rise (`background` → `paper` →
+  `card` → `control`), with the same **black** outlines and shadows as light mode.
+- `border` is only for outlines, rules and shadows. It is black in both themes, so never use it for
+  text or high-contrast fills: use `text` with `background` on top.
+- Text on an accent colour (yellow, green, red, blue) uses `onAccent`.
 
 ---
 

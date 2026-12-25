@@ -1,6 +1,7 @@
 import React from 'react';
 import { View } from 'react-native';
-import { StyleSheet } from 'react-native-unistyles';
+import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { ProgressBar } from '@/ui/ProgressBar';
 import { Typography } from '@/ui/Typography';
 import { appActions, streak$ } from '@/state/store';
 import { observer } from '@legendapp/state/react';
@@ -11,146 +12,141 @@ interface Props {
 }
 
 export const WeeklySummaryCard = observer(({ weekAnchorDate }: Props) => {
+  const { theme } = useUnistyles();
 
-  
   const cells = getWeekDates(weekAnchorDate);
   const firstDay = cells[0]?.date;
   const lastDay = cells[6]?.date;
-  const rangeLabel = firstDay && lastDay
-    ? `${getMonthShortName(firstDay)} ${firstDay.getDate()} – ${getMonthShortName(lastDay)} ${lastDay.getDate()}, ${lastDay.getFullYear()}`
-    : '';
+  const rangeLabel =
+    firstDay && lastDay
+      ? `${getMonthShortName(firstDay)} ${firstDay.getDate()} – ${getMonthShortName(lastDay)} ${lastDay.getDate()}, ${lastDay.getFullYear()}`
+      : '';
 
   const summary = appActions.getWeekSummary(weekAnchorDate);
   const totalPercentage = Math.round(summary.totalRate * 100);
   const streak = streak$.get();
-  
-  const renderProgressBar = (rate: number, length: number = 10) => {
-    const filled = Math.round(rate * length);
-    const empty = length - filled;
-    return '█'.repeat(filled) + '░'.repeat(empty);
-  };
+
+  const barColor = (rate: number) => (rate === 1 ? theme.colors.success : theme.colors.warning);
 
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <Typography variant="bodyBold" style={styles.headerText}>BRIKDAY // WEEKLY REPORT</Typography>
-        <Typography variant="mono" style={styles.dateRange}>{rangeLabel.toUpperCase()}</Typography>
+        <Typography variant="h1" style={styles.brand}>
+          BRIKDAY
+        </Typography>
+        <View style={styles.headerRow}>
+          <Typography variant="bodyBold">WEEKLY REPORT</Typography>
+          <Typography variant="mono" style={styles.dateRange}>
+            {rangeLabel}
+          </Typography>
+        </View>
       </View>
-      
-      <View style={styles.divider} />
 
       <View style={styles.mainStats}>
-        <Typography variant="h1" style={styles.percentageText}>
-          {renderProgressBar(summary.totalRate, 2)} {totalPercentage}% {renderProgressBar(summary.totalRate, 2)}
-        </Typography>
-        <Typography variant="bodyBold" style={styles.completionLabel}>COMPLETION RATE</Typography>
-      </View>
-
-      <View style={styles.highlights}>
-        <Typography variant="bodyBold" style={styles.highlightText}>
-          BEST DAY: {summary.bestDay}
-        </Typography>
-        <Typography variant="bodyBold" style={styles.highlightText}>
-          STREAK: {streak} {streak === 1 ? 'DAY' : 'DAYS'} 🔥
-        </Typography>
+        <View>
+          <Typography variant="h1" style={styles.percentageText}>
+            {totalPercentage}%
+          </Typography>
+          <Typography variant="bodyBold" style={styles.accentText}>
+            COMPLETION RATE
+          </Typography>
+        </View>
+        <View style={styles.highlights}>
+          <Typography variant="bodyBold" style={styles.accentText}>
+            🔥 {streak} {streak === 1 ? 'DAY' : 'DAYS'}
+          </Typography>
+          <Typography variant="bodyBold" style={styles.accentText}>
+            BEST: {summary.bestDay}
+          </Typography>
+        </View>
       </View>
 
       {summary.perHabitRates.length > 0 && (
         <View style={styles.breakdown}>
-          <Typography variant="bodyBold" style={styles.breakdownHeader}>
-            ─── HABIT BREAKDOWN ───
-          </Typography>
           {summary.perHabitRates.map((habit, idx) => (
-            <View key={idx} style={styles.habitRow}>
-              <Typography variant="mono" style={styles.habitTitle} numberOfLines={1}>
-                {(habit.title ?? '').substring(0, 12).padEnd(12, ' ')}
-              </Typography>
-              <Typography variant="mono" style={styles.habitBar}>
-                {renderProgressBar(habit.rate)}  {Math.round(habit.rate * 100).toString().padStart(3, ' ')}%
-              </Typography>
+            <View key={idx}>
+              <View style={styles.habitRow}>
+                <Typography variant="bodyBold" style={styles.habitTitle} numberOfLines={1}>
+                  {habit.title}
+                </Typography>
+                <Typography variant="mono">{Math.round(habit.rate * 100)}%</Typography>
+              </View>
+              <ProgressBar value={habit.rate} color={barColor(habit.rate)} height={14} />
             </View>
           ))}
         </View>
       )}
 
-      <View style={styles.divider} />
-
-      <View style={styles.footer}>
-        <Typography variant="caption" style={styles.footerText}>
-          BUILT WITH BRIKDAY
-        </Typography>
-      </View>
+      <Typography variant="mono" style={styles.footerText}>
+        BUILT WITH BRIKDAY
+      </Typography>
     </View>
   );
 });
 
 const styles = StyleSheet.create((theme) => ({
   card: {
-    backgroundColor: theme.colors.paper,
+    backgroundColor: theme.colors.background,
     borderWidth: 4,
     borderColor: theme.colors.border,
-    padding: 24,
     width: 380, // Fixed width for screenshot consistency
   },
   header: {
-    marginBottom: 16,
+    padding: 20,
   },
-  headerText: {
-    fontSize: 16,
+  brand: {
+    fontSize: 40,
+    lineHeight: 46,
+    letterSpacing: -1,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
   dateRange: {
-    fontSize: 12,
-    marginTop: 4,
-  },
-  divider: {
-    height: 4,
-    backgroundColor: theme.colors.border,
-    marginVertical: 16,
+    color: theme.colors.textMuted,
   },
   mainStats: {
-    alignItems: 'center',
-    marginBottom: 24,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderTopWidth: 4,
+    borderBottomWidth: 4,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.warning,
   },
   percentageText: {
-    fontSize: 28,
-    marginBottom: 4,
-    textAlign: 'center',
+    fontSize: 64,
+    lineHeight: 70,
+    letterSpacing: -2,
+    color: theme.colors.onAccent,
   },
-  completionLabel: {
-    fontSize: 14,
+  accentText: {
+    color: theme.colors.onAccent,
   },
   highlights: {
-    marginBottom: 24,
-  },
-  highlightText: {
-    fontSize: 14,
-    marginBottom: 4,
+    alignItems: 'flex-end',
+    gap: 2,
   },
   breakdown: {
-    marginBottom: 16,
-  },
-  breakdownHeader: {
-    fontSize: 14,
-    marginBottom: 12,
+    gap: 14,
+    paddingHorizontal: 20,
+    paddingTop: 20,
   },
   habitRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 12,
+    marginBottom: 4,
   },
   habitTitle: {
-    fontSize: 12,
-    width: 120, // Fixed width for alignment
-  },
-  habitBar: {
-    fontSize: 12,
-    marginLeft: 8,
-  },
-  footer: {
-    alignItems: 'center',
+    flex: 1,
   },
   footerText: {
-    fontSize: 10,
-    fontFamily: theme.fonts.heading,
-  }
+    padding: 20,
+    textAlign: 'center',
+  },
 }));

@@ -65,10 +65,7 @@ export function ProfileSlide({
                 triggerHaptic('selection');
                 onAvatarChange(emoji);
               }}
-              style={[
-                styles.avatarChip,
-                avatarEmoji === emoji && styles.avatarChipSelected,
-              ]}
+              style={[styles.avatarChip, avatarEmoji === emoji && styles.avatarChipSelected]}
             >
               <Typography style={styles.avatarChipEmoji}>{emoji}</Typography>
             </Pressable>
@@ -84,6 +81,7 @@ export function ProfileSlide({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          style={styles.currencyScroll}
           contentContainerStyle={styles.currencyRow}
         >
           {CURRENCY_OPTIONS.map((c) => (
@@ -93,14 +91,11 @@ export function ProfileSlide({
                 triggerHaptic('selection');
                 onCurrencyChange(c.value);
               }}
-              style={[
-                styles.currencyChip,
-                currencyCode === c.value && styles.currencyChipSelected,
-              ]}
+              style={[styles.currencyChip, currencyCode === c.value && styles.currencyChipSelected]}
             >
               <Typography
                 variant="bodyBold"
-                color={currencyCode === c.value ? theme.colors.background : theme.colors.text}
+                color={currencyCode === c.value ? theme.colors.onAccent : theme.colors.text}
               >
                 {c.label}
               </Typography>

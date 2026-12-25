@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { observer } from '@legendapp/state/react';
 import { LegendList } from '@legendapp/list/react-native';
 import { vaultState$, vaultCelebration$ } from '@/state/store';
-import { Typography } from '@/ui/Typography';
+import { ScreenHeader } from '@/ui/ScreenHeader';
 import { EmptyState } from '@/ui/EmptyState';
 import { GoalCard } from './GoalCard';
 import { stylesheet } from './styles';
@@ -30,23 +30,20 @@ export const VaultScreen = observer(function VaultScreen() {
 
   return (
     <View style={stylesheet.container}>
-      {/* Title Header */}
-      <View style={stylesheet.header}>
-        <Typography variant="h2" uppercase>
-          SAVINGS
-        </Typography>
-        <Typography variant="mono" style={stylesheet.subtitle}>
-          SAVE UP TO BUY THINGS
-        </Typography>
-      </View>
+      <ScreenHeader
+        title="SAVINGS"
+        subtitle="SAVE UP TO BUY THINGS"
+        actionLabel="MANAGE"
+        onActionPress={() => router.push('/editor?tab=vault')}
+      />
 
       {goals.length === 0 ? (
         <EmptyState
-          emoji="🪙"
+          emoji="💵"
           title="No Savings Goals Yet"
           description="Start saving towards something you want. Set a target amount and track your progress brick by brick."
           ctaLabel="ADD A GOAL ➔"
-          onCtaPress={() => router.push('/editor')}
+          onCtaPress={() => router.push('/editor?tab=vault')}
         />
       ) : (
         <LegendList

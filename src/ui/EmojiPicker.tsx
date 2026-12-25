@@ -1,7 +1,6 @@
 import React from 'react';
-import { View, ScrollView, Dimensions } from 'react-native';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
-import { BrutalistCard } from '@/ui/BrutalistCard';
+import { Pressable, View } from 'react-native';
+import { StyleSheet } from 'react-native-unistyles';
 import { Typography } from '@/ui/Typography';
 import { triggerHaptic } from '@/ui/haptics';
 
@@ -43,71 +42,62 @@ interface EmojiPickerProps {
   selectedEmoji?: string;
 }
 
-const numColumns = 5;
-const GAP = 8;
-const screenWidth = Dimensions.get('window').width;
-// Assuming some padding around the modal, say 32 (16 on each side), gap 8
-const availableWidth = screenWidth - 32;
-const cardSize = Math.floor((availableWidth - (numColumns - 1) * GAP) / numColumns);
+const COLUMNS = 6;
 
-export const EmojiPicker = ({ onSelect, selectedEmoji }: EmojiPickerProps) => {
-  const { theme } = useUnistyles();
+/** An emoji from outside the list (e.g. from onboarding) takes the first tile. */
+const getOptions = (selected?: string) =>
+  !selected || COMMON_EMOJIS.includes(selected)
+    ? COMMON_EMOJIS
+    : [selected, ...COMMON_EMOJIS.slice(0, -1)];
 
-  const handleSelect = (emoji: string) => {
-    triggerHaptic('selection');
-    onSelect(emoji);
-  };
-
-  const renderItem = (item: string) => {
-    const isSelected = selectedEmoji === item;
-
-    return (
-      <BrutalistCard
-        key={item}
-        onPress={() => handleSelect(item)}
-        backgroundColor={isSelected ? theme.colors.warning : theme.colors.paper}
-        style={[styles.emojiCard, { width: cardSize }]}
-      >
-        <Typography style={styles.emojiText}>{item}</Typography>
-      </BrutalistCard>
-    );
-  };
-
-  return (
-    <View style={styles.container}>
-      <ScrollView
-        nestedScrollEnabled
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContent}
-      >
-        {COMMON_EMOJIS.map(renderItem)}
-      </ScrollView>
-    </View>
-  );
-};
+export const EmojiPicker = ({ onSelect, selectedEmoji }: EmojiPickerProps) => (
+  <View style={styles.grid}>
+    {getOptions(selectedEmoji).map((emoji) => {
+      const isSelected = selectedEmoji === emoji;
+      return (
+        <View key={emoji} style={styles.cell}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
+            onPress={() => {
+              triggerHaptic('selection');
+              onSelect(emoji);
+            }}
+            style={[styles.tile, isSelected && styles.tileSelected]}
+          >
+            <Typography style={styles.emoji}>{emoji}</Typography>
+          </Pressable>
+        </View>
+      );
+    })}
+  </View>
+);
 
 const styles = StyleSheet.create((theme) => ({
-  container: {
-    height: 300,
-    width: '100%',
-  },
-  listContent: {
+  grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    columnGap: GAP,
-    rowGap: GAP,
-    paddingVertical: 8,
+    margin: -3,
   },
-  emojiCard: {
-    alignSelf: 'auto',
-    marginVertical: 0,
-    justifyContent: 'center',
+  cell: {
+    width: `${100 / COLUMNS}%`,
+    padding: 3,
+  },
+  tile: {
+    height: 48,
     alignItems: 'center',
-    padding: 0,
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius,
+    backgroundColor: theme.colors.control,
   },
-  emojiText: {
-    fontSize: 24,
-    textAlign: 'center',
+  tileSelected: {
+    borderWidth: theme.borderWidth,
+    backgroundColor: theme.colors.warning,
+    boxShadow: theme.shadows.sm,
+  },
+  emoji: {
+    fontSize: 22,
   },
 }));

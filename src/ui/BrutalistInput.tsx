@@ -29,8 +29,6 @@ export function BrutalistInput({
     if (onBlur) onBlur(e);
   };
 
-  const offset = focused ? 2 : 4;
-
   return (
     <View style={[stylesheet.wrapper, containerStyle]}>
       {label && (
@@ -40,25 +38,22 @@ export function BrutalistInput({
       )}
 
       {/* Outer box holding both foreground and background layers */}
-      <View style={[stylesheet.inputOuter, { paddingRight: offset, paddingBottom: offset }]}>
+      <View style={stylesheet.inputOuter}>
         {/* Shadow layer behind */}
         <View
           style={[
             stylesheet.shadowBg,
-            {
-              top: offset,
-              left: offset,
-              borderRadius: theme.borderRadius,
-              backgroundColor: theme.colors.border,
-            },
+            { backgroundColor: focused ? theme.colors.warning : theme.colors.border },
           ]}
         />
 
         {/* Foreground input container */}
-        <View style={stylesheet.inputContainer}>
+        <View style={[stylesheet.inputContainer, focused && stylesheet.inputContainerFocused]}>
           <TextInput
             style={[stylesheet.input, style]}
             placeholderTextColor={theme.colors.textMuted}
+            selectionColor={theme.colors.warning}
+            cursorColor={theme.colors.text}
             onFocus={handleFocus}
             onBlur={handleBlur}
             {...props}
@@ -81,9 +76,14 @@ const stylesheet = StyleSheet.create((theme) => ({
   inputOuter: {
     position: 'relative',
     alignSelf: 'stretch',
+    paddingRight: 4,
+    paddingBottom: 4,
   },
   shadowBg: {
     position: 'absolute',
+    top: 4,
+    left: 4,
+    borderRadius: theme.borderRadius,
     right: 0,
     bottom: 0,
   },
@@ -92,6 +92,9 @@ const stylesheet = StyleSheet.create((theme) => ({
     borderWidth: theme.borderWidth,
     borderColor: theme.colors.border,
     borderRadius: theme.borderRadius,
+  },
+  inputContainerFocused: {
+    backgroundColor: theme.colors.background,
   },
   input: {
     fontFamily: theme.fonts.mono,
